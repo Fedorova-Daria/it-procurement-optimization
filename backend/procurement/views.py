@@ -3,6 +3,9 @@ from rest_framework.decorators import api_view, parser_classes
 from rest_framework.parsers import MultiPartParser
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
+from drf_spectacular.utils import extend_schema
+from drf_spectacular.openapi import OpenApiTypes
+import drf_spectacular.openapi as openapi_utils
 
 from .models import DataImport, ProcurementItem
 from .serializers import (
@@ -10,17 +13,21 @@ from .serializers import (
     ProcurementItemSerializer,
     ProcurementItemUpdateSerializer,
     CommitRequestSerializer,
+    UploadResponseSerializer,
 )
 from .services import save_temp_file, get_preview, commit_import
 from .validators import validate_excel_file
 
 
 # ─── 4.1. Загрузка Excel ────────────────────────────────────────────────────
-
+@extend_schema(
+    request={"multipart/form-data": {"type": "object", "properties": {"file": {"type": "string", "format": "binary"}}}},
+    responses={201: UploadResponseSerializer},
+)
 @api_view(["POST"])
 @parser_classes([MultiPartParser])
 def upload_excel(request):
-    """POST /api/v1/imports/upload/ — загрузить Excel-файл."""
+    """POST /api/imports/upload/ — загрузить Excel-файл."""
     file = request.FILES.get("file")
     if not file:
         return Response(
@@ -47,7 +54,7 @@ def upload_excel(request):
 
 @api_view(["GET"])
 def preview_upload(request, upload_id):
-    """GET /api/v1/imports/{upload_id}/preview/ — предварительный просмотр."""
+    """GET /api/imports/{upload_id}/preview/ — предварительный просмотр."""
     sheet_name = request.query_params.get("sheet")
     try:
         result = get_preview(str(upload_id), sheet_name)
@@ -63,7 +70,7 @@ def preview_upload(request, upload_id):
 
 @api_view(["POST"])
 def commit_upload(request, upload_id):
-    """POST /api/v1/imports/{upload_id}/commit/ — подтвердить и сохранить."""
+    """POST /api/imports/{upload_id}/commit/ — подтвердить и сохранить."""
     serializer = CommitRequestSerializer(data=request.data)
     if not serializer.is_valid():
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
@@ -97,7 +104,7 @@ def commit_upload(request, upload_id):
 
 @api_view(["GET"])
 def list_imports(request):
-    """GET /api/v1/imports/ — получить список загруженных таблиц."""
+    """GET /api/imports/ — получить список загруженных таблиц."""
     data_type = request.query_params.get("data_type")
     year = request.query_params.get("year")
 
@@ -121,7 +128,7 @@ class ItemsPagination(PageNumberPagination):
 
 @api_view(["GET"])
 def list_import_items(request, import_id):
-    """GET /api/v1/imports/{id}/items/ — получить содержимое таблицы."""
+    """GET /api/imports/{id}/items/ — получить содержимое таблицы."""
     try:
         data_import = DataImport.objects.get(id=import_id)
     except DataImport.DoesNotExist:
@@ -144,7 +151,7 @@ def list_import_items(request, import_id):
 
 @api_view(["PATCH"])
 def update_item(request, item_id):
-    """PATCH /api/v1/items/{id}/ — изменить запись."""
+    """PATCH /api/items/{id}/ — изменить запись."""
     try:
         item = ProcurementItem.objects.get(id=item_id)
     except ProcurementItem.DoesNotExist:
@@ -165,7 +172,7 @@ def update_item(request, item_id):
 
 @api_view(["DELETE"])
 def delete_item(request, item_id):
-    """DELETE /api/v1/items/{id}/ — удалить запись."""
+    """DELETE /api/items/{id}/ — удалить запись."""
     try:
         item = ProcurementItem.objects.select_related("data_import").get(id=item_id)
     except ProcurementItem.DoesNotExist:
@@ -188,7 +195,7 @@ def delete_item(request, item_id):
 
 @api_view(["DELETE"])
 def delete_import(request, import_id):
-    """DELETE /api/v1/imports/{id}/ — удалить всю таблицу."""
+    """DELETE /api/imports/{id}/ — удалить всю таблицу."""
     try:
         data_import = DataImport.objects.get(id=import_id)
     except DataImport.DoesNotExist:
@@ -199,3 +206,8 @@ def delete_import(request, import_id):
 
     data_import.delete()  # CASCADE удалит все связанные items
     return Response(status=status.HTTP_204_NO_CONTENT)
+
+@api_view(["GET"])
+def health_check(request):
+    """Простой эндпоинт, чтобы проверить, что backend вообще жив и достучался до БД."""
+    return Response({"status": "ok"})

@@ -25,8 +25,7 @@ INSTALLED_APPS = [
     "drf_spectacular",
     "corsheaders",
     # свои приложения
-    "apps.documents",
-    "procurement",
+    "procurement.apps.ProcurementConfig",
 ]
 
 MIDDLEWARE = [

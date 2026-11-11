@@ -3,7 +3,7 @@
 // Благодаря этому не нужен ни CORS, ни полный адрес backend — с точки зрения браузера
 // это один и тот же домен.
 
-const BASE_URL = "/api/documents/";
+const BASE_URL = "/api/imports/";
 
 async function handleResponse(response) {
   if (!response.ok) {
@@ -32,7 +32,7 @@ export async function uploadDocument(file, onProgress) {
     formData.append("file", file);
 
     const xhr = new XMLHttpRequest();
-    xhr.open("POST", BASE_URL);
+    xhr.open("POST", `${BASE_URL}upload/`);
 
     xhr.upload.onprogress = (event) => {
       if (event.lengthComputable && onProgress) {
