@@ -1,0 +1,723 @@
+/* =========================================
+   Общие настройки
+========================================= */
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family:
+    Inter,
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    sans-serif;
+  color: #1f2937;
+  background: #f5f7fb;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.procurement-page {
+  min-height: 100vh;
+  padding: 32px;
+}
+
+.procurement-container {
+  width: 100%;
+  max-width: 1600px;
+  margin: 0 auto;
+}
+
+/* =========================================
+   Шапка страницы
+========================================= */
+
+.procurement-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 24px;
+  margin-bottom: 28px;
+}
+
+.procurement-header__title h1 {
+  margin: 0 0 8px;
+  color: #111827;
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.5px;
+}
+
+.procurement-header__title p {
+  margin: 0;
+  color: #6b7280;
+  font-size: 14px;
+}
+
+.procurement-header__actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+/* =========================================
+   Кнопки
+========================================= */
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 10px 16px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  transition:
+    background 0.2s ease,
+    border-color 0.2s ease,
+    color 0.2s ease;
+}
+
+.button--primary {
+  color: #ffffff;
+  background: #2563eb;
+  border-color: #2563eb;
+}
+
+.button--primary:hover:not(:disabled) {
+  background: #1d4ed8;
+  border-color: #1d4ed8;
+}
+
+.button--secondary {
+  color: #374151;
+  background: #ffffff;
+  border-color: #d1d5db;
+}
+
+.button--secondary:hover:not(:disabled) {
+  background: #f3f4f6;
+}
+
+.button--danger {
+  color: #ffffff;
+  background: #dc2626;
+  border-color: #dc2626;
+}
+
+.button--danger:hover:not(:disabled) {
+  background: #b91c1c;
+  border-color: #b91c1c;
+}
+
+.button--small {
+  min-height: 32px;
+  padding: 6px 10px;
+  font-size: 12px;
+}
+
+.button--icon {
+  width: 34px;
+  min-height: 34px;
+  padding: 6px;
+}
+
+/* =========================================
+   Статистика
+========================================= */
+
+.statistics-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 28px;
+}
+
+.statistics-card {
+  padding: 20px;
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
+}
+
+.statistics-card__label {
+  margin-bottom: 12px;
+  color: #6b7280;
+  font-size: 13px;
+}
+
+.statistics-card__value {
+  color: #111827;
+  font-size: 27px;
+  font-weight: 700;
+}
+
+.statistics-card__description {
+  margin-top: 8px;
+  color: #9ca3af;
+  font-size: 12px;
+}
+
+/* =========================================
+   Основные блоки
+========================================= */
+
+.procurement-section {
+  margin-bottom: 24px;
+  padding: 24px;
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
+}
+
+.procurement-section__header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.procurement-section__header h2 {
+  margin: 0;
+  color: #111827;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.procurement-section__description {
+  margin: 6px 0 0;
+  color: #6b7280;
+  font-size: 13px;
+}
+
+/* =========================================
+   Список импортов
+========================================= */
+
+.imports-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.import-card {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 16px;
+  border: 1px solid #e5e7eb;
+  border-radius: 9px;
+  background: #ffffff;
+  transition:
+    border-color 0.2s ease,
+    background 0.2s ease;
+}
+
+.import-card:hover {
+  border-color: #93c5fd;
+  background: #f8fbff;
+}
+
+.import-card--active {
+  border-color: #2563eb;
+  background: #eff6ff;
+}
+
+.import-card__info {
+  min-width: 0;
+  flex: 1;
+}
+
+.import-card__name {
+  margin: 0 0 7px;
+  color: #1f2937;
+  font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.import-card__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  color: #6b7280;
+  font-size: 12px;
+}
+
+.import-card__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+/* =========================================
+   Типы данных и статусы
+========================================= */
+
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 9px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.status-badge--planned {
+  color: #1d4ed8;
+  background: #dbeafe;
+}
+
+.status-badge--purchased {
+  color: #047857;
+  background: #d1fae5;
+}
+
+.status-badge--stock {
+  color: #92400e;
+  background: #fef3c7;
+}
+
+/* =========================================
+   Панель поиска и фильтров
+========================================= */
+
+.procurement-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+.procurement-toolbar__left,
+.procurement-toolbar__right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.search-field {
+  position: relative;
+  width: 320px;
+  max-width: 100%;
+}
+
+.search-field input {
+  width: 100%;
+  height: 40px;
+  padding: 0 12px 0 36px;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  outline: none;
+  color: #374151;
+  background: #ffffff;
+  font-size: 13px;
+}
+
+.search-field input:focus {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+}
+
+.search-field__icon {
+  position: absolute;
+  top: 50%;
+  left: 12px;
+  color: #9ca3af;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+/* =========================================
+   Таблица закупок
+========================================= */
+
+.table-wrapper {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid #e5e7eb;
+  border-radius: 9px;
+}
+
+.procurement-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  text-align: left;
+}
+
+.procurement-table th {
+  padding: 13px 14px;
+  color: #6b7280;
+  background: #f9fafb;
+  border-bottom: 1px solid #e5e7eb;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+  white-space: nowrap;
+}
+
+.procurement-table td {
+  padding: 13px 14px;
+  color: #374151;
+  border-bottom: 1px solid #f1f3f5;
+  vertical-align: middle;
+}
+
+.procurement-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.procurement-table tbody tr:hover {
+  background: #f9fafb;
+}
+
+.procurement-table__name {
+  min-width: 220px;
+  max-width: 360px;
+  color: #111827;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.procurement-table__number {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.procurement-table__actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.table-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: #6b7280;
+  transition:
+    background 0.2s ease,
+    color 0.2s ease;
+}
+
+.table-action:hover {
+  background: #eff6ff;
+  color: #2563eb;
+}
+
+.table-action--danger:hover {
+  background: #fef2f2;
+  color: #dc2626;
+}
+
+/* =========================================
+   Дополнительные поля таблицы
+========================================= */
+
+.extra-fields {
+  margin-top: 8px;
+  padding: 10px;
+  border-radius: 7px;
+  background: #f9fafb;
+  font-size: 12px;
+}
+
+.extra-fields__row {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 5px;
+}
+
+.extra-fields__row:last-child {
+  margin-bottom: 0;
+}
+
+.extra-fields__key {
+  color: #6b7280;
+  font-weight: 600;
+}
+
+.extra-fields__value {
+  color: #374151;
+  overflow-wrap: anywhere;
+}
+
+/* =========================================
+   Пагинация
+========================================= */
+
+.pagination {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  margin-top: 18px;
+}
+
+.pagination__info {
+  color: #6b7280;
+  font-size: 12px;
+}
+
+.pagination__controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pagination__page {
+  min-width: 34px;
+  height: 34px;
+  padding: 0 8px;
+  border: 1px solid #e5e7eb;
+  border-radius: 7px;
+  color: #374151;
+  background: #ffffff;
+  font-size: 12px;
+}
+
+.pagination__page--active {
+  color: #ffffff;
+  background: #2563eb;
+  border-color: #2563eb;
+}
+
+/* =========================================
+   Пустые состояния и загрузка
+========================================= */
+
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 180px;
+  padding: 28px;
+  text-align: center;
+}
+
+.empty-state__icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  margin-bottom: 14px;
+  border-radius: 50%;
+  color: #6b7280;
+  background: #f3f4f6;
+  font-size: 22px;
+}
+
+.empty-state h3 {
+  margin: 0 0 8px;
+  color: #374151;
+  font-size: 15px;
+}
+
+.empty-state p {
+  max-width: 420px;
+  margin: 0;
+  color: #9ca3af;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.loading-state {
+  padding: 35px;
+  color: #6b7280;
+  text-align: center;
+  font-size: 13px;
+}
+
+/* =========================================
+   Сообщения об ошибках
+========================================= */
+
+.error-message {
+  margin-bottom: 16px;
+  padding: 12px 15px;
+  border: 1px solid #fecaca;
+  border-radius: 8px;
+  color: #b91c1c;
+  background: #fef2f2;
+  font-size: 13px;
+}
+
+.success-message {
+  margin-bottom: 16px;
+  padding: 12px 15px;
+  border: 1px solid #a7f3d0;
+  border-radius: 8px;
+  color: #047857;
+  background: #ecfdf5;
+  font-size: 13px;
+}
+
+/* =========================================
+   Просмотр выбранного импорта
+========================================= */
+
+.selected-import {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.selected-import__name {
+  color: #111827;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.selected-import__back {
+  padding: 7px 10px;
+  border: none;
+  border-radius: 7px;
+  color: #2563eb;
+  background: #eff6ff;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.selected-import__back:hover {
+  background: #dbeafe;
+}
+
+/* =========================================
+   Адаптивность
+========================================= */
+
+@media (max-width: 1100px) {
+  .statistics-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .procurement-page {
+    padding: 24px;
+  }
+}
+
+@media (max-width: 768px) {
+  .procurement-page {
+    padding: 16px;
+  }
+
+  .procurement-header {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .procurement-header__actions {
+    width: 100%;
+  }
+
+  .procurement-header__actions .button {
+    flex: 1;
+  }
+
+  .procurement-header__title h1 {
+    font-size: 23px;
+  }
+
+  .statistics-grid {
+    gap: 10px;
+  }
+
+  .statistics-card {
+    padding: 15px;
+  }
+
+  .statistics-card__value {
+    font-size: 22px;
+  }
+
+  .procurement-section {
+    padding: 16px;
+  }
+
+  .procurement-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .procurement-toolbar__left,
+  .procurement-toolbar__right {
+    width: 100%;
+  }
+
+  .search-field {
+    width: 100%;
+  }
+
+  .import-card {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .import-card__actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+
+  .pagination {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+
+@media (max-width: 480px) {
+  .statistics-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .procurement-header__actions {
+    flex-direction: column;
+  }
+
+  .procurement-header__actions .button {
+    width: 100%;
+  }
+
+  .procurement-section__header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}

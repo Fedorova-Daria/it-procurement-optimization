@@ -1,3 +1,4 @@
+from attr import attrs
 from rest_framework import serializers
 from .models import DataImport, ProcurementItem
 
@@ -45,7 +46,6 @@ class ProcurementItemUpdateSerializer(serializers.ModelSerializer):
             "unit_price",
             "extra_fields",
         ]
-        extra_kwargs = {field: {"required": False} for field in fields}
 
 
 class UploadResponseSerializer(serializers.Serializer):
@@ -86,6 +86,22 @@ class CommitRequestSerializer(serializers.Serializer):
                 "Обязательное поле 'nomenclature' должно быть указано в mapping."
             )
         return value
+
+    def validate(self, attrs):
+        data_type = attrs.get("data_type")
+        year = attrs.get("year")
+
+        if data_type in ["planned", "purchased"] and year is None:
+            raise serializers.ValidationError({
+                "year": "Для этого типа данных необходимо указать год."
+            })
+
+        if year is not None and not 2000 <= year <= 2100:
+            raise serializers.ValidationError({
+                "year": "Указан некорректный год."
+            })
+
+        return attrs
 
 
 class CommitResponseSerializer(serializers.Serializer):

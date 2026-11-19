@@ -13,62 +13,101 @@ from .serializers import (
 )
 from .services import save_temp_file, get_preview, commit_import
 from .validators import validate_excel_file
+import logging
 
+logger = logging.getLogger(__name__)
 
 # ─── 4.1. Загрузка Excel ────────────────────────────────────────────────────
+
 
 @api_view(["POST"])
 @parser_classes([MultiPartParser])
 def upload_excel(request):
-    """POST /api/v1/imports/upload/ — загрузить Excel-файл."""
     file = request.FILES.get("file")
+
     if not file:
         return Response(
-            {"error": "Файл не передан. Используйте поле 'file'."},
+            {"error": "Файл не передан."},
             status=status.HTTP_400_BAD_REQUEST,
         )
 
     errors = validate_excel_file(file)
+
     if errors:
-        return Response({"errors": errors}, status=status.HTTP_400_BAD_REQUEST)
+        return Response(
+            {"errors": errors},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
 
     try:
         result = save_temp_file(file)
-    except Exception as e:
+
+    except Exception:
+        logger.exception("Ошибка загрузки Excel")
+
         return Response(
-            {"error": f"Не удалось обработать файл: {str(e)}"},
+            {"error": "Не удалось обработать Excel-файл."},
             status=status.HTTP_422_UNPROCESSABLE_ENTITY,
         )
 
-    return Response(result, status=status.HTTP_201_CREATED)
+    return Response(
+        result,
+        status=status.HTTP_201_CREATED,
+    )
+
 
 
 # ─── 4.2. Предварительный просмотр ──────────────────────────────────────────
 
+
 @api_view(["GET"])
 def preview_upload(request, upload_id):
-    """GET /api/v1/imports/{upload_id}/preview/ — предварительный просмотр."""
     sheet_name = request.query_params.get("sheet")
+
     try:
-        result = get_preview(str(upload_id), sheet_name)
+        result = get_preview(
+            str(upload_id),
+            sheet_name,
+        )
+
     except FileNotFoundError:
         return Response(
-            {"error": "Загруженный файл не найден. Возможно, истёк срок хранения."},
+            {"error": "Временный файл не найден."},
             status=status.HTTP_404_NOT_FOUND,
         )
+
+    except ValueError as e:
+        return Response(
+            {"error": str(e)},
+            status=status.HTTP_422_UNPROCESSABLE_ENTITY,
+        )
+
+    except Exception:
+        logger.exception("Ошибка предварительного просмотра Excel")
+
+        return Response(
+            {"error": "Не удалось прочитать выбранный лист."},
+            status=status.HTTP_422_UNPROCESSABLE_ENTITY,
+        )
+
     return Response(result)
 
 
 # ─── 4.3. Подтверждение импорта ──────────────────────────────────────────────
 
+
 @api_view(["POST"])
 def commit_upload(request, upload_id):
-    """POST /api/v1/imports/{upload_id}/commit/ — подтвердить и сохранить."""
     serializer = CommitRequestSerializer(data=request.data)
+
     if not serializer.is_valid():
-        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+        return Response(
+            serializer.errors,
+            status=status.HTTP_400_BAD_REQUEST,
+        )
 
     data = serializer.validated_data
+
     try:
         result = commit_import(
             upload_id=str(upload_id),
@@ -78,19 +117,39 @@ def commit_upload(request, upload_id):
             sheet_name=data.get("sheet_name"),
             mapping=data["mapping"],
         )
+
     except FileNotFoundError:
         return Response(
-            {"error": "Загруженный файл не найден."},
+            {"error": "Временный файл не найден."},
             status=status.HTTP_404_NOT_FOUND,
         )
+
     except ValueError as e:
-        error_detail = e.args[0] if e.args else str(e)
+        error_data = e.args[0] if e.args else str(e)
+
+        if isinstance(error_data, dict):
+            return Response(
+                error_data,
+                status=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            )
+
         return Response(
-            {"error": error_detail},
+            {"error": str(error_data)},
             status=status.HTTP_422_UNPROCESSABLE_ENTITY,
         )
 
-    return Response(result, status=status.HTTP_201_CREATED)
+    except Exception:
+        logger.exception("Ошибка импорта закупочных данных")
+
+        return Response(
+            {"error": "Не удалось выполнить импорт данных."},
+            status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        )
+
+    return Response(
+        result,
+        status=status.HTTP_201_CREATED,
+    )
 
 
 # ─── 4.4. Список загруженных таблиц ─────────────────────────────────────────
@@ -142,23 +201,53 @@ def list_import_items(request, import_id):
 
 # ─── 4.6. Редактирование записи ─────────────────────────────────────────────
 
-@api_view(["PATCH"])
+
+@api_view(["PATCH", "DELETE"])
 def update_item(request, item_id):
-    """PATCH /api/v1/items/{id}/ — изменить запись."""
     try:
-        item = ProcurementItem.objects.get(id=item_id)
+        item = ProcurementItem.objects.select_related(
+            "data_import"
+        ).get(id=item_id)
+
     except ProcurementItem.DoesNotExist:
         return Response(
             {"error": "Запись не найдена."},
             status=status.HTTP_404_NOT_FOUND,
         )
 
-    serializer = ProcurementItemUpdateSerializer(item, data=request.data, partial=True)
+    if request.method == "DELETE":
+        data_import = item.data_import
+
+        item.delete()
+
+        data_import.row_count = data_import.items.count()
+
+        data_import.save(
+            update_fields=["row_count"]
+        )
+
+        return Response(
+            status=status.HTTP_204_NO_CONTENT
+        )
+
+    serializer = ProcurementItemUpdateSerializer(
+        item,
+        data=request.data,
+        partial=True,
+    )
+
     if not serializer.is_valid():
-        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+        return Response(
+            serializer.errors,
+            status=status.HTTP_400_BAD_REQUEST,
+        )
 
     serializer.save()
-    return Response(ProcurementItemSerializer(item).data)
+
+    return Response(
+        ProcurementItemSerializer(item).data
+    )
+
 
 
 # ─── 4.7. Удаление записи ───────────────────────────────────────────────────

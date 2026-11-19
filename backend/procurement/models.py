@@ -24,9 +24,14 @@ class DataImport(models.Model):
         ordering = ["-created_at"]
         verbose_name = "Импорт данных"
         verbose_name_plural = "Импорты данных"
+        indexes = [
+            models.Index(fields=["data_type", "year"]),
+            models.Index(fields=["created_at"]),
+        ]
 
     def __str__(self):
-        return f"{self.name} ({self.get_data_type_display()}, {self.year})"
+        year = self.year if self.year else "год не указан"
+        return f"{self.name} ({self.get_data_type_display()}, {year})"
 
 
 class ProcurementItem(models.Model):
@@ -56,6 +61,10 @@ class ProcurementItem(models.Model):
         ordering = ["created_at"]
         verbose_name = "Позиция закупки"
         verbose_name_plural = "Позиции закупок"
+        indexes = [
+            models.Index(fields=["data_import"]),
+            models.Index(fields=["nomenclature"]),
+        ]
 
     def __str__(self):
         return self.nomenclature or f"Item {self.id}"
