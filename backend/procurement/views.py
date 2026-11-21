@@ -1,8 +1,14 @@
+import logging
+
+from django.db import connection
 from rest_framework import status
 from rest_framework.decorators import api_view, parser_classes
 from rest_framework.parsers import MultiPartParser
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
+
+from drf_spectacular.utils import extend_schema
+from drf_spectacular.openapi import OpenApiTypes
 
 from .models import DataImport, ProcurementItem
 from .serializers import (
@@ -10,29 +16,60 @@ from .serializers import (
     ProcurementItemSerializer,
     ProcurementItemUpdateSerializer,
     CommitRequestSerializer,
+    UploadResponseSerializer,
 )
 from .services import save_temp_file, get_preview, commit_import
 from .validators import validate_excel_file
-import logging
 
 logger = logging.getLogger(__name__)
 
-# ─── 4.1. Загрузка Excel ────────────────────────────────────────────────────
+
+# ─── Health ─────────────────────────────────────────────────────────────────
+
+@api_view(["GET"])
+def health_check(request):
+    """GET /health/ — проверка живости backend и доступности БД."""
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT 1")
+    except Exception:
+        logger.exception("Health check: БД недоступна")
+        return Response(
+            {"status": "error", "database": "unavailable"},
+            status=status.HTTP_503_SERVICE_UNAVAILABLE,
+        )
+    return Response({"status": "ok", "database": "ok"})
 
 
+# ─── 4.1. Загрузка ──────────────────────────────────────────────────────────
+
+@extend_schema(
+    request={
+        "multipart/form-data": {
+            "type": "object",
+            "properties": {"file": {"type": "string", "format": "binary"}},
+            "required": ["file"],
+        }
+    },
+    responses={
+        201: UploadResponseSerializer,
+        400: OpenApiTypes.OBJECT,
+        422: OpenApiTypes.OBJECT,
+    },
+)
 @api_view(["POST"])
 @parser_classes([MultiPartParser])
 def upload_excel(request):
+    """POST /api/imports/upload/ — загрузить Excel/CSV-файл."""
     file = request.FILES.get("file")
 
     if not file:
         return Response(
-            {"error": "Файл не передан."},
+            {"error": "Файл не передан. Используйте поле 'file'."},
             status=status.HTTP_400_BAD_REQUEST,
         )
 
     errors = validate_excel_file(file)
-
     if errors:
         return Response(
             {"errors": errors},
@@ -41,50 +78,37 @@ def upload_excel(request):
 
     try:
         result = save_temp_file(file)
-
     except Exception:
         logger.exception("Ошибка загрузки Excel")
-
         return Response(
             {"error": "Не удалось обработать Excel-файл."},
             status=status.HTTP_422_UNPROCESSABLE_ENTITY,
         )
 
-    return Response(
-        result,
-        status=status.HTTP_201_CREATED,
-    )
+    return Response(result, status=status.HTTP_201_CREATED)
 
 
-
-# ─── 4.2. Предварительный просмотр ──────────────────────────────────────────
-
+# ─── 4.2. Превью ────────────────────────────────────────────────────────────
 
 @api_view(["GET"])
 def preview_upload(request, upload_id):
+    """GET /api/imports/{upload_id}/preview/ — предварительный просмотр."""
     sheet_name = request.query_params.get("sheet")
 
     try:
-        result = get_preview(
-            str(upload_id),
-            sheet_name,
-        )
-
+        result = get_preview(str(upload_id), sheet_name)
     except FileNotFoundError:
         return Response(
             {"error": "Временный файл не найден."},
             status=status.HTTP_404_NOT_FOUND,
         )
-
     except ValueError as e:
         return Response(
             {"error": str(e)},
             status=status.HTTP_422_UNPROCESSABLE_ENTITY,
         )
-
     except Exception:
         logger.exception("Ошибка предварительного просмотра Excel")
-
         return Response(
             {"error": "Не удалось прочитать выбранный лист."},
             status=status.HTTP_422_UNPROCESSABLE_ENTITY,
@@ -93,18 +117,14 @@ def preview_upload(request, upload_id):
     return Response(result)
 
 
-# ─── 4.3. Подтверждение импорта ──────────────────────────────────────────────
-
+# ─── 4.3. Подтверждение импорта ─────────────────────────────────────────────
 
 @api_view(["POST"])
 def commit_upload(request, upload_id):
+    """POST /api/imports/{upload_id}/commit/ — подтвердить и сохранить."""
     serializer = CommitRequestSerializer(data=request.data)
-
     if not serializer.is_valid():
-        return Response(
-            serializer.errors,
-            status=status.HTTP_400_BAD_REQUEST,
-        )
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
     data = serializer.validated_data
 
@@ -117,46 +137,35 @@ def commit_upload(request, upload_id):
             sheet_name=data.get("sheet_name"),
             mapping=data["mapping"],
         )
-
     except FileNotFoundError:
         return Response(
             {"error": "Временный файл не найден."},
             status=status.HTTP_404_NOT_FOUND,
         )
-
     except ValueError as e:
+        # services.commit_import бросает ValueError({"message":..., "errors":[...]})
         error_data = e.args[0] if e.args else str(e)
-
         if isinstance(error_data, dict):
-            return Response(
-                error_data,
-                status=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            )
-
+            return Response(error_data, status=status.HTTP_422_UNPROCESSABLE_ENTITY)
         return Response(
             {"error": str(error_data)},
             status=status.HTTP_422_UNPROCESSABLE_ENTITY,
         )
-
     except Exception:
         logger.exception("Ошибка импорта закупочных данных")
-
         return Response(
             {"error": "Не удалось выполнить импорт данных."},
             status=status.HTTP_500_INTERNAL_SERVER_ERROR,
         )
 
-    return Response(
-        result,
-        status=status.HTTP_201_CREATED,
-    )
+    return Response(result, status=status.HTTP_201_CREATED)
 
 
-# ─── 4.4. Список загруженных таблиц ─────────────────────────────────────────
+# ─── 4.4. Список импортов ───────────────────────────────────────────────────
 
 @api_view(["GET"])
 def list_imports(request):
-    """GET /api/v1/imports/ — получить список загруженных таблиц."""
+    """GET /api/imports/ — список загруженных таблиц."""
     data_type = request.query_params.get("data_type")
     year = request.query_params.get("year")
 
@@ -180,7 +189,7 @@ class ItemsPagination(PageNumberPagination):
 
 @api_view(["GET"])
 def list_import_items(request, import_id):
-    """GET /api/v1/imports/{id}/items/ — получить содержимое таблицы."""
+    """GET /api/imports/{id}/items/ — содержимое таблицы."""
     try:
         data_import = DataImport.objects.get(id=import_id)
     except DataImport.DoesNotExist:
@@ -199,62 +208,11 @@ def list_import_items(request, import_id):
     return Response(response_data)
 
 
-# ─── 4.6. Редактирование записи ─────────────────────────────────────────────
-
+# ─── 4.6. PATCH + DELETE записи ─────────────────────────────────────────────
 
 @api_view(["PATCH", "DELETE"])
 def update_item(request, item_id):
-    try:
-        item = ProcurementItem.objects.select_related(
-            "data_import"
-        ).get(id=item_id)
-
-    except ProcurementItem.DoesNotExist:
-        return Response(
-            {"error": "Запись не найдена."},
-            status=status.HTTP_404_NOT_FOUND,
-        )
-
-    if request.method == "DELETE":
-        data_import = item.data_import
-
-        item.delete()
-
-        data_import.row_count = data_import.items.count()
-
-        data_import.save(
-            update_fields=["row_count"]
-        )
-
-        return Response(
-            status=status.HTTP_204_NO_CONTENT
-        )
-
-    serializer = ProcurementItemUpdateSerializer(
-        item,
-        data=request.data,
-        partial=True,
-    )
-
-    if not serializer.is_valid():
-        return Response(
-            serializer.errors,
-            status=status.HTTP_400_BAD_REQUEST,
-        )
-
-    serializer.save()
-
-    return Response(
-        ProcurementItemSerializer(item).data
-    )
-
-
-
-# ─── 4.7. Удаление записи ───────────────────────────────────────────────────
-
-@api_view(["DELETE"])
-def delete_item(request, item_id):
-    """DELETE /api/v1/items/{id}/ — удалить запись."""
+    """PATCH/DELETE /api/items/{id}/ — изменить или удалить запись."""
     try:
         item = ProcurementItem.objects.select_related("data_import").get(id=item_id)
     except ProcurementItem.DoesNotExist:
@@ -263,21 +221,28 @@ def delete_item(request, item_id):
             status=status.HTTP_404_NOT_FOUND,
         )
 
-    data_import = item.data_import
-    item.delete()
+    if request.method == "DELETE":
+        data_import = item.data_import
+        item.delete()
+        data_import.row_count = data_import.items.count()
+        data_import.save(update_fields=["row_count"])
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
-    # Обновляем row_count
-    data_import.row_count = data_import.items.count()
-    data_import.save(update_fields=["row_count"])
+    serializer = ProcurementItemUpdateSerializer(
+        item, data=request.data, partial=True,
+    )
+    if not serializer.is_valid():
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
-    return Response(status=status.HTTP_204_NO_CONTENT)
+    serializer.save()
+    return Response(ProcurementItemSerializer(item).data)
 
 
-# ─── 4.8. Удаление всей таблицы ─────────────────────────────────────────────
+# ─── 4.7. Удаление всей таблицы ─────────────────────────────────────────────
 
 @api_view(["DELETE"])
 def delete_import(request, import_id):
-    """DELETE /api/v1/imports/{id}/ — удалить всю таблицу."""
+    """DELETE /api/imports/{id}/ — удалить всю таблицу."""
     try:
         data_import = DataImport.objects.get(id=import_id)
     except DataImport.DoesNotExist:
@@ -286,5 +251,5 @@ def delete_import(request, import_id):
             status=status.HTTP_404_NOT_FOUND,
         )
 
-    data_import.delete()  # CASCADE удалит все связанные items
+    data_import.delete()  # CASCADE удалит связанные items
     return Response(status=status.HTTP_204_NO_CONTENT)

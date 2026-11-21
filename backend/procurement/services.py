@@ -1,232 +1,186 @@
-
+import os
 import uuid
 import json
 import logging
-
 from pathlib import Path
 from decimal import Decimal, InvalidOperation
 from datetime import date, datetime
 
 import pandas as pd
+import numpy as np
 
 from django.conf import settings
 from django.db import transaction
 
 from .models import DataImport, ProcurementItem
 
-
 logger = logging.getLogger(__name__)
 
 TEMP_UPLOAD_DIR = Path(settings.MEDIA_ROOT) / "temp_uploads"
+ALLOWED_EXTENSIONS = {".xlsx", ".xls", ".csv"}
 
 MODEL_FIELDS = {
-    "nomenclature",
-    "quantity",
-    "total_amount",
-    "destination",
-    "purpose",
-    "unit",
-    "unit_price",
+    "nomenclature", "quantity", "total_amount",
+    "destination", "purpose", "unit", "unit_price",
 }
-
-DECIMAL_FIELDS = {
-    "quantity",
-    "total_amount",
-    "unit_price",
-}
-
-REQUIRED_FIELDS = {
-    "nomenclature",
-}
+DECIMAL_FIELDS = {"quantity", "total_amount", "unit_price"}
+REQUIRED_FIELDS = {"nomenclature"}
 
 
-def get_temp_filepath(upload_id: str) -> Path:
-    """Возвращает путь к временному Excel-файлу."""
-    return TEMP_UPLOAD_DIR / f"{upload_id}.xlsx"
+# ─── Пути и поиск файлов ─────────────────────────────────────────────────────
+
+def get_temp_filepath(upload_id: str, ext: str = ".xlsx") -> Path:
+    return TEMP_UPLOAD_DIR / f"{upload_id}{ext}"
 
 
 def get_temp_metadata_path(upload_id: str) -> Path:
-    """Возвращает путь к JSON-файлу с метаданными загрузки."""
     return TEMP_UPLOAD_DIR / f"{upload_id}.json"
 
 
-def normalize_value(value):
-    """
-    Преобразует значения Pandas и NumPy
-    в обычные Python-значения, пригодные для JSON.
-    """
+def _find_temp_file(upload_id: str) -> Path:
+    for ext in ALLOWED_EXTENSIONS:
+        path = get_temp_filepath(upload_id, ext)
+        if path.exists():
+            return path
+    raise FileNotFoundError(f"Временный файл {upload_id} не найден.")
 
+
+# ─── Нормализация значений ───────────────────────────────────────────────────
+
+def normalize_value(value):
+    """Pandas/NumPy → обычные Python-значения, безопасные для JSON."""
     if value is None:
         return None
-
     try:
         if pd.isna(value):
             return None
     except (TypeError, ValueError):
         pass
-
     if isinstance(value, pd.Timestamp):
         return value.isoformat()
-
     if isinstance(value, (datetime, date)):
         return value.isoformat()
-
+    if isinstance(value, np.integer):
+        return int(value)
+    if isinstance(value, np.floating):
+        return float(value) if np.isfinite(value) else None
     if hasattr(value, "item"):
         value = value.item()
-
     if isinstance(value, Decimal):
         return str(value)
-
     return value
 
 
-def read_excel_sheet(
-    filepath: Path,
-    sheet_name: str | None = None,
-):
-    """
-    Открывает Excel-файл, проверяет наличие листов
-    и возвращает DataFrame выбранного листа.
-    """
+# ─── Чтение файла (Excel + CSV) ──────────────────────────────────────────────
 
-    excel_file = pd.ExcelFile(
-        filepath,
-        engine="openpyxl",
-    )
+def read_file(filepath: Path, sheet_name: str | None = None):
+    """Возвращает (DataFrame, sheet_names, current_sheet)."""
+    ext = filepath.suffix.lower()
 
-    try:
-        sheet_names = excel_file.sheet_names
-
-        if not sheet_names:
-            raise ValueError("В Excel-файле нет листов.")
-
-        if sheet_name:
-            if sheet_name not in sheet_names:
+    if ext == ".csv":
+        df = pd.read_csv(filepath, encoding="utf-8-sig")
+        sheet_names = ["Sheet1"]
+        current_sheet = "Sheet1"
+    else:
+        excel_file = pd.ExcelFile(filepath, engine="openpyxl")
+        try:
+            sheet_names = excel_file.sheet_names
+            if not sheet_names:
+                raise ValueError("В Excel-файле нет листов.")
+            if sheet_name and sheet_name not in sheet_names:
                 raise ValueError(
                     f"Лист '{sheet_name}' не найден. "
-                    f"Доступные листы: {', '.join(sheet_names)}"
+                    f"Доступные: {', '.join(sheet_names)}"
                 )
+            current_sheet = sheet_name or sheet_names[0]
+            df = pd.read_excel(excel_file, sheet_name=current_sheet)
+        finally:
+            excel_file.close()
 
-            target_sheet = sheet_name
-        else:
-            target_sheet = sheet_names[0]
+    df.columns = df.columns.map(str)
+    df = df.replace([np.inf, -np.inf], float("nan"))
+    return df, sheet_names, current_sheet
 
-        df = pd.read_excel(
-            excel_file,
-            sheet_name=target_sheet,
-        )
 
-        # Приводим названия столбцов к строкам.
-        df.columns = df.columns.map(str)
+def _make_preview(df: pd.DataFrame) -> list[dict]:
+    preview = df.head(20).where(df.notna(), None)
+    return [
+        {str(k): normalize_value(v) for k, v in row.items()}
+        for row in preview.to_dict(orient="records")
+    ]
 
-        return sheet_names, target_sheet, df
 
-    finally:
-        excel_file.close()
-
+# ─── 4.1. Загрузка ──────────────────────────────────────────────────────────
 
 def save_temp_file(uploaded_file) -> dict:
-    """
-    Сохраняет Excel во временную папку,
-    считывает его структуру и формирует превью.
-    """
+    TEMP_UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
-    TEMP_UPLOAD_DIR.mkdir(
-        parents=True,
-        exist_ok=True,
-    )
+    _, ext = os.path.splitext(uploaded_file.name)
+    ext = (ext or ".xlsx").lower()
+    if ext not in ALLOWED_EXTENSIONS:
+        raise ValueError(f"Неподдерживаемое расширение: {ext}")
 
     upload_id = str(uuid.uuid4())
-
-    filepath = get_temp_filepath(upload_id)
+    filepath = get_temp_filepath(upload_id, ext)
     metadata_path = get_temp_metadata_path(upload_id)
 
     try:
-        # Сохраняем загруженный файл.
         with open(filepath, "wb") as f:
             for chunk in uploaded_file.chunks():
                 f.write(chunk)
 
-        # Проверяем, что файл действительно читается как Excel.
-        sheet_names, target_sheet, df = read_excel_sheet(filepath)
+        df, sheet_names, _ = read_file(filepath)
 
-        # Сохраняем исходное имя файла отдельно.
         with open(metadata_path, "w", encoding="utf-8") as f:
-            json.dump(
-                {
-                    "filename": uploaded_file.name,
-                },
-                f,
-                ensure_ascii=False,
-            )
-
-        columns = df.columns.tolist()
-
-        preview = [
-            {
-                str(key): normalize_value(value)
-                for key, value in row.items()
-            }
-            for row in df.head(20).to_dict(orient="records")
-        ]
+            json.dump({"filename": uploaded_file.name}, f, ensure_ascii=False)
 
         return {
             "upload_id": upload_id,
             "filename": uploaded_file.name,
             "sheets": sheet_names,
-            "columns": columns,
-            "preview": preview,
+            "columns": df.columns.tolist(),
+            "preview": _make_preview(df),
         }
-
     except Exception:
-        # Если загрузка или чтение не удались,
-        # не оставляем мусор во временной папке.
         filepath.unlink(missing_ok=True)
         metadata_path.unlink(missing_ok=True)
-
-        logger.exception(
-            "Ошибка при сохранении временного Excel-файла"
-        )
-
+        logger.exception("Ошибка сохранения временного файла")
         raise
 
 
-def get_preview(
-    upload_id: str,
-    sheet_name: str | None = None,
-) -> dict:
-    """
-    Возвращает предварительный просмотр выбранного листа.
-    """
+# ─── 4.2. Превью ────────────────────────────────────────────────────────────
 
-    filepath = get_temp_filepath(upload_id)
-
-    if not filepath.exists():
-        raise FileNotFoundError(
-            "Временный файл не найден."
-        )
-
-    sheet_names, target_sheet, df = read_excel_sheet(
-        filepath,
-        sheet_name,
-    )
-
-    preview = [
-        {
-            str(key): normalize_value(value)
-            for key, value in row.items()
-        }
-        for row in df.head(20).to_dict(orient="records")
-    ]
+def get_preview(upload_id: str, sheet_name: str | None = None) -> dict:
+    filepath = _find_temp_file(upload_id)
+    df, sheet_names, current_sheet = read_file(filepath, sheet_name)
 
     return {
         "upload_id": upload_id,
         "sheets": sheet_names,
-        "current_sheet": target_sheet,
+        "current_sheet": current_sheet,
         "columns": df.columns.tolist(),
         "total_rows": len(df),
-        "preview": preview,
+        "preview": _make_preview(df),
     }
+
+
+# ─── 4.3. Импорт ────────────────────────────────────────────────────────────
+
+def _validate_mapping(mapping: dict, df_columns: list[str]) -> None:
+    missing_cols = set(mapping) - set(df_columns)
+    if missing_cols:
+        raise ValueError(f"Столбцы не найдены: {', '.join(sorted(missing_cols))}")
+
+    invalid = set(mapping.values()) - MODEL_FIELDS
+    if invalid:
+        raise ValueError(f"Недопустимые поля: {', '.join(sorted(invalid))}")
+
+    if len(mapping.values()) != len(set(mapping.values())):
+        raise ValueError("Несколько столбцов сопоставлены одному полю.")
+
+    missing_required = REQUIRED_FIELDS - set(mapping.values())
+    if missing_required:
+        raise ValueError(f"Не сопоставлены обязательные поля: {', '.join(sorted(missing_required))}")
 
 
 def commit_import(
@@ -237,226 +191,89 @@ def commit_import(
     sheet_name: str | None,
     mapping: dict,
 ) -> dict:
-    """
-    Читает Excel, применяет сопоставление столбцов,
-    проверяет данные и сохраняет их в PostgreSQL.
-    """
-
-    filepath = get_temp_filepath(upload_id)
+    filepath = _find_temp_file(upload_id)
     metadata_path = get_temp_metadata_path(upload_id)
-
-    if not filepath.exists():
-        raise FileNotFoundError(
-            "Временный файл не найден."
-        )
-
-    # Читаем выбранный лист.
-    sheet_names, target_sheet, df = read_excel_sheet(
-        filepath,
-        sheet_name,
-    )
+    df, _, _ = read_file(filepath, sheet_name)
 
     if df.empty:
-        raise ValueError(
-            "Выбранный лист не содержит данных."
-        )
+        raise ValueError("Выбранный лист не содержит данных.")
 
-    # Проверяем наличие исходных столбцов.
-    missing_cols = set(mapping.keys()) - set(df.columns.tolist())
+    _validate_mapping(mapping, df.columns.tolist())
 
-    if missing_cols:
-        raise ValueError(
-            "Столбцы не найдены в файле: "
-            + ", ".join(sorted(missing_cols))
-        )
+    inverted = {v: k for k, v in mapping.items()}
+    extra_cols = [c for c in df.columns if c not in set(mapping)]
 
-    # Проверяем допустимые поля модели.
-    invalid_fields = set(mapping.values()) - MODEL_FIELDS
-
-    if invalid_fields:
-        raise ValueError(
-            "Недопустимые поля: "
-            + ", ".join(sorted(invalid_fields))
-        )
-
-    # Запрещаем назначать несколько Excel-столбцов
-    # одному и тому же полю модели.
-    if len(mapping.values()) != len(set(mapping.values())):
-        raise ValueError(
-            "Несколько столбцов Excel сопоставлены одному полю системы."
-        )
-
-    # Проверяем обязательные поля.
-    missing_fields = REQUIRED_FIELDS - set(mapping.values())
-
-    if missing_fields:
-        raise ValueError(
-            "Не сопоставлены обязательные поля: "
-            + ", ".join(sorted(missing_fields))
-        )
-
-    # Инвертируем mapping:
-    # поле модели -> название столбца Excel.
-    inverted_mapping = {
-        model_field: excel_column
-        for excel_column, model_field in mapping.items()
-    }
-
-    # Определяем несопоставленные столбцы.
-    mapped_excel_cols = set(mapping.keys())
-
-    extra_cols = [
-        col
-        for col in df.columns
-        if col not in mapped_excel_cols
-    ]
-
-    # Читаем исходное имя файла.
     original_filename = filepath.name
-
     if metadata_path.exists():
         try:
-            with open(metadata_path, "r", encoding="utf-8") as f:
-                metadata = json.load(f)
-
-            original_filename = metadata.get(
-                "filename",
-                filepath.name,
-            )
-
+            with open(metadata_path, encoding="utf-8") as f:
+                original_filename = json.load(f).get("filename", filepath.name)
         except (json.JSONDecodeError, OSError):
-            logger.warning(
-                "Не удалось прочитать метаданные файла %s",
-                upload_id,
-            )
+            logger.warning("Не удалось прочитать метаданные %s", upload_id)
 
-    errors = []
-    items_to_create = []
+    errors: list[dict] = []
+    items_to_create: list[ProcurementItem] = []
 
-    # Создание импорта и всех его записей атомарно.
     with transaction.atomic():
-
         data_import = DataImport.objects.create(
-            name=name,
-            filename=original_filename,
-            data_type=data_type,
-            year=year,
-            row_count=0,
+            name=name, filename=original_filename,
+            data_type=data_type, year=year, row_count=0,
         )
 
         for row_idx, row in df.iterrows():
-
             row_num = row_idx + 2
-
-            item_data = {}
+            item_data: dict = {}
             row_has_error = False
 
-            # Обрабатываем основные поля модели.
-            for model_field in MODEL_FIELDS:
-
-                if model_field not in inverted_mapping:
-                    item_data[model_field] = (
-                        None
-                        if model_field in DECIMAL_FIELDS
-                        else ""
-                    )
+            for field in MODEL_FIELDS:
+                if field not in inverted:
+                    item_data[field] = None if field in DECIMAL_FIELDS else ""
                     continue
 
-                excel_col = inverted_mapping[model_field]
+                value = normalize_value(row.get(inverted[field]))
 
-                value = normalize_value(
-                    row.get(excel_col)
-                )
-
-                # Проверка наименования.
-                if model_field == "nomenclature":
-
+                if field == "nomenclature":
                     if value is None or str(value).strip() == "":
-                        errors.append({
-                            "row": row_num,
-                            "error": (
-                                "Наименование не может быть пустым."
-                            ),
-                        })
-
+                        errors.append({"row": row_num,
+                                       "error": "Наименование не может быть пустым."})
                         row_has_error = True
                         break
-
                     value = str(value).strip()
 
-                # Проверка числовых значений.
-                if model_field in DECIMAL_FIELDS and value is not None:
-
+                if field in DECIMAL_FIELDS and value is not None:
                     try:
-                        decimal_value = Decimal(str(value))
-
-                        if not decimal_value.is_finite():
+                        dv = Decimal(str(value))
+                        if not dv.is_finite():
                             raise InvalidOperation
-
-                        value = decimal_value
-
+                        value = dv
                     except (InvalidOperation, ValueError, TypeError):
                         errors.append({
                             "row": row_num,
-                            "error": (
-                                f"Некорректное числовое значение "
-                                f"в поле '{model_field}': {value}"
-                            ),
+                            "error": f"Некорректное число в '{field}': {value}",
                         })
-
                         row_has_error = True
                         break
 
-                item_data[model_field] = value
+                item_data[field] = value
 
-            # Если в строке есть ошибка,
-            # не добавляем её в список на сохранение.
             if row_has_error:
                 continue
 
-            # Собираем дополнительные столбцы.
             extra = {}
-
             for col in extra_cols:
-
-                value = normalize_value(
-                    row.get(col)
-                )
-
-                if value is not None:
-                    extra[str(col)] = value
-
+                v = normalize_value(row.get(col))
+                if v is not None:
+                    extra[str(col)] = v
             item_data["extra_fields"] = extra
+            items_to_create.append(ProcurementItem(data_import=data_import, **item_data))
 
-            items_to_create.append(
-                ProcurementItem(
-                    data_import=data_import,
-                    **item_data,
-                )
-            )
-
-        # Если хотя бы одна строка некорректна,
-        # отменяем весь импорт.
         if errors:
-            raise ValueError({
-                "message": "Ошибки валидации",
-                "errors": errors,
-            })
+            raise ValueError({"message": "Ошибки валидации", "errors": errors})
 
-        # Массовая запись в базу.
-        ProcurementItem.objects.bulk_create(
-            items_to_create,
-            batch_size=500,
-        )
-
-        # Обновляем количество записей.
+        ProcurementItem.objects.bulk_create(items_to_create, batch_size=500)
         data_import.row_count = len(items_to_create)
+        data_import.save(update_fields=["row_count"])
 
-        data_import.save(
-            update_fields=["row_count"]
-        )
-
-    # Удаляем временные файлы только после успешного импорта.
     filepath.unlink(missing_ok=True)
     metadata_path.unlink(missing_ok=True)
 
