@@ -1,7 +1,19 @@
-from attr import attrs
 from rest_framework import serializers
 from .models import DataImport, ProcurementItem
 
+MODEL_FIELDS = {
+    "nomenclature",
+    "quantity",
+    "total_amount",
+    "destination",
+    "purpose",
+    "unit",
+    "unit_price",
+}
+
+ALLOWED_MAPPING_VALUES = MODEL_FIELDS | {"extra", "skip"}
+
+year = serializers.IntegerField(required=False, allow_null=True)
 
 class DataImportListSerializer(serializers.ModelSerializer):
     """Сериализатор для списка загруженных таблиц."""
@@ -70,21 +82,35 @@ class CommitRequestSerializer(serializers.Serializer):
         help_text="Словарь: ключ — название столбца Excel, значение — поле модели",
     )
 
+    
+
     def validate_mapping(self, value):
-        allowed_fields = {
-            "nomenclature", "quantity", "total_amount",
-            "destination", "purpose", "unit", "unit_price",
-        }
-        for excel_col, model_field in value.items():
-            if model_field not in allowed_fields:
-                raise serializers.ValidationError(
-                    f"Поле '{model_field}' недопустимо. "
-                    f"Разрешённые поля: {', '.join(sorted(allowed_fields))}"
-                )
-        if "nomenclature" not in value.values():
+        if not isinstance(value, dict):
             raise serializers.ValidationError(
-                "Обязательное поле 'nomenclature' должно быть указано в mapping."
+                "Сопоставление должно быть объектом."
             )
+
+        for column, field in value.items():
+            if field not in ALLOWED_MAPPING_VALUES:
+                raise serializers.ValidationError(
+                    f"Недопустимое поле сопоставления: {field}"
+                )
+
+        mapped_fields = [
+            field for field in value.values()
+            if field in MODEL_FIELDS
+        ]
+
+        if len(mapped_fields) != len(set(mapped_fields)):
+            raise serializers.ValidationError(
+                "Нельзя сопоставить несколько столбцов с одним полем."
+            )
+
+        if "nomenclature" not in mapped_fields:
+            raise serializers.ValidationError(
+                "Необходимо указать столбец с наименованием."
+            )
+
         return value
 
     def validate(self, attrs):
@@ -111,3 +137,9 @@ class CommitResponseSerializer(serializers.Serializer):
     status = serializers.CharField()
     total_rows = serializers.IntegerField()
     imported_rows = serializers.IntegerField()
+
+
+class DataImportUpdateSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = DataImport
+        fields = ["name", "data_type", "year"]

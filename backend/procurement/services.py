@@ -166,21 +166,44 @@ def get_preview(upload_id: str, sheet_name: str | None = None) -> dict:
 
 # ─── 4.3. Импорт ────────────────────────────────────────────────────────────
 
+
 def _validate_mapping(mapping: dict, df_columns: list[str]) -> None:
     missing_cols = set(mapping) - set(df_columns)
+
     if missing_cols:
-        raise ValueError(f"Столбцы не найдены: {', '.join(sorted(missing_cols))}")
+        raise ValueError(
+            f"Столбцы не найдены: {', '.join(sorted(missing_cols))}"
+        )
 
-    invalid = set(mapping.values()) - MODEL_FIELDS
+    allowed_values = MODEL_FIELDS | {"extra", "skip"}
+
+    invalid = set(mapping.values()) - allowed_values
+
     if invalid:
-        raise ValueError(f"Недопустимые поля: {', '.join(sorted(invalid))}")
+        raise ValueError(
+            f"Недопустимые поля: {', '.join(sorted(invalid))}"
+        )
 
-    if len(mapping.values()) != len(set(mapping.values())):
-        raise ValueError("Несколько столбцов сопоставлены одному полю.")
+    # Проверяем уникальность только стандартных полей модели.
+    # Несколько столбцов могут быть extra или skip.
+    model_mapping = [
+        value for value in mapping.values()
+        if value in MODEL_FIELDS
+    ]
 
-    missing_required = REQUIRED_FIELDS - set(mapping.values())
+    if len(model_mapping) != len(set(model_mapping)):
+        raise ValueError(
+            "Несколько столбцов сопоставлены одному полю."
+        )
+
+    missing_required = REQUIRED_FIELDS - set(model_mapping)
+
     if missing_required:
-        raise ValueError(f"Не сопоставлены обязательные поля: {', '.join(sorted(missing_required))}")
+        raise ValueError(
+            "Не сопоставлены обязательные поля: "
+            + ", ".join(sorted(missing_required))
+        )
+
 
 
 def commit_import(
@@ -200,8 +223,17 @@ def commit_import(
 
     _validate_mapping(mapping, df.columns.tolist())
 
-    inverted = {v: k for k, v in mapping.items()}
-    extra_cols = [c for c in df.columns if c not in set(mapping)]
+    inverted = {
+        target: source
+        for source, target in mapping.items()
+        if target in MODEL_FIELDS
+    }
+
+    extra_cols = [
+        column
+        for column, target in mapping.items()
+        if target == "extra"
+    ]
 
     original_filename = filepath.name
     if metadata_path.exists():

@@ -1,0 +1,450 @@
+/* =========================================
+   Таблица с редактированием (Excel-like)
+   ========================================= */
+
+.sheet-wrap {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
+}
+
+.sheet-scroll {
+  overflow-x: auto;
+}
+
+.sheet {
+  width: 100%;
+  min-width: 960px;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 13px;
+}
+
+.sheet th,
+.sheet td {
+  border-right: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+
+.sheet th:last-child,
+.sheet td:last-child {
+  border-right: none;
+}
+
+.sheet thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 0;
+  background: var(--mist);
+  text-align: left;
+}
+
+.sheet__th-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 10px 12px;
+}
+
+.sheet__th-title {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.sheet__th-name {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sheet__th-key {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  color: var(--ink-faint);
+  letter-spacing: 0.04em;
+}
+
+.sheet__col-menu-btn {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink-faint);
+  opacity: 0;
+  transition:
+    opacity 0.12s ease,
+    background-color 0.12s ease,
+    color 0.12s ease;
+}
+
+.sheet thead th:hover .sheet__col-menu-btn,
+.sheet__col-menu-btn--open {
+  opacity: 1;
+}
+
+.sheet__col-menu-btn:hover {
+  background: var(--mist-deep);
+  color: var(--ink);
+}
+
+.sheet tbody td {
+  position: relative;
+  padding: 9px 12px;
+  color: var(--ink-soft);
+  vertical-align: top;
+  cursor: cell;
+  transition: background-color 0.1s ease;
+}
+
+.sheet tbody tr:hover td {
+  background-color: rgba(18, 20, 31, 0.025);
+}
+
+.sheet td.is-num {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.sheet td.is-name {
+  color: var(--ink);
+  font-weight: 500;
+  min-width: 220px;
+}
+
+/* --- выделение и подсветка --- */
+
+.sheet td.is-selected {
+  box-shadow: inset 0 0 0 2px var(--ink);
+  border-radius: 1px;
+}
+
+.sheet td.is-editing {
+  padding: 0;
+  box-shadow: inset 0 0 0 2px var(--teal);
+}
+
+.sheet__cell-input {
+  width: 100%;
+  min-width: 90px;
+  height: 100%;
+  min-height: 37px;
+  padding: 8px 11px;
+  border: none;
+  background: var(--paper);
+  font: inherit;
+  color: var(--ink);
+}
+
+.sheet__cell-input.is-num {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  text-align: right;
+}
+
+.sheet__cell-input:focus {
+  outline: none;
+}
+
+/* цвета подсветки */
+.hl-amber {
+  background-color: #fbf0c9 !important;
+}
+.hl-green {
+  background-color: #d9f2e3 !important;
+}
+.hl-blue {
+  background-color: #dceeff !important;
+}
+.hl-red {
+  background-color: #ffdfe0 !important;
+}
+.hl-violet {
+  background-color: #eadffd !important;
+}
+.hl-teal {
+  background-color: #d2f3ef !important;
+}
+
+.sheet thead th.hl-amber .sheet__th-inner,
+.sheet thead th.hl-green .sheet__th-inner,
+.sheet thead th.hl-blue .sheet__th-inner,
+.sheet thead th.hl-red .sheet__th-inner,
+.sheet thead th.hl-violet .sheet__th-inner,
+.sheet thead th.hl-teal .sheet__th-inner {
+  background-color: inherit;
+}
+
+/* --- индикатор комментария --- */
+
+.sheet__comment-dot {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 12px;
+  height: 12px;
+  padding: 0;
+  border: 2px solid var(--paper);
+  border-radius: 50%;
+  background: var(--teal);
+  cursor: pointer;
+  transition: transform 0.12s ease;
+}
+
+.sheet__comment-dot:hover {
+  transform: scale(1.25);
+}
+
+/* =========================================
+   Панель инструментов ячейки
+   ========================================= */
+
+.sheet-tools {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 46px;
+  margin-bottom: 12px;
+  padding: 6px 6px 6px 14px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  box-shadow: var(--shadow-card);
+}
+
+.sheet-tools__hint {
+  font-size: 12px;
+  color: var(--ink-faint);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sheet-tools__target {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--teal-strong);
+  white-space: nowrap;
+}
+
+.sheet-tools__spacer {
+  flex: 1;
+}
+
+.sheet-tools .btn {
+  flex-shrink: 0;
+}
+
+/* --- всплывающие панели (цвет / комментарий) --- */
+
+.pop {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 30;
+  width: 300px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  box-shadow: var(--shadow-pop);
+  animation: pop-in 0.2s var(--ease-slide);
+}
+
+.pop--left {
+  right: auto;
+  left: 0;
+}
+
+.pop__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 11px 14px;
+  border-bottom: 1px solid var(--line);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.pop__body {
+  padding: 12px 14px;
+}
+
+/* палитра */
+
+.palette {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 8px;
+}
+
+.palette__swatch {
+  height: 34px;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  cursor: pointer;
+  transition: transform 0.1s ease;
+}
+
+.palette__swatch:hover {
+  transform: scale(1.08);
+}
+
+.palette__swatch--none {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: repeating-conic-gradient(
+    var(--mist-deep) 0 25%,
+    var(--paper) 0 50%
+  );
+  background-size: 12px 12px;
+  color: var(--ink-muted);
+}
+
+.palette__clear {
+  margin-top: 10px;
+  width: 100%;
+}
+
+/* комментарии */
+
+.comment-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 200px;
+  overflow-y: auto;
+  margin-bottom: 10px;
+}
+
+.comment-item {
+  padding: 9px 11px;
+  border-radius: var(--radius-s);
+  background: var(--mist);
+}
+
+.comment-item__head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 3px;
+}
+
+.comment-item__head strong {
+  font-size: 12px;
+}
+
+.comment-item__head time {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--ink-faint);
+  white-space: nowrap;
+}
+
+.comment-item p {
+  font-size: 12.5px;
+  color: var(--ink-soft);
+  overflow-wrap: anywhere;
+}
+
+.comment-form {
+  display: flex;
+  gap: 8px;
+}
+
+.comment-form .input {
+  min-height: 36px;
+  border-radius: var(--radius-pill);
+}
+
+/* меню колонки */
+
+.col-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 25;
+  min-width: 230px;
+  padding: 10px 12px 12px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  box-shadow: var(--shadow-pop);
+  animation: pop-in 0.18s var(--ease-slide);
+}
+
+.col-menu__title {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--ink-muted);
+  margin-bottom: 9px;
+}
+
+/* колонка действий */
+
+.sheet__row-actions {
+  display: flex;
+  gap: 4px;
+  justify-content: flex-end;
+  white-space: nowrap;
+}
+
+.sheet__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 16px;
+  font-size: 12px;
+  color: var(--ink-muted);
+  flex-wrap: wrap;
+}
+
+.sheet__foot strong {
+  font-family: var(--font-mono);
+  color: var(--ink);
+}
+
+@media (max-width: 768px) {
+  .sheet-tools {
+    border-radius: var(--radius-m);
+    flex-wrap: wrap;
+    padding: 8px 10px;
+  }
+
+  .sheet-tools__hint {
+    display: none;
+  }
+
+  .pop {
+    position: fixed;
+    top: auto;
+    right: 12px;
+    left: 12px;
+    width: auto;
+  }
+}

@@ -33,21 +33,21 @@ urlpatterns = [
         name="commit-upload",
     ),
 
-    # Просмотр записей конкретного импорта
+    # Просмотр позиций импорта
     path(
         "imports/<uuid:import_id>/items/",
         views.list_import_items,
         name="list-import-items",
     ),
 
-    # Удаление целого импорта
+    # Редактирование и удаление импорта
     path(
         "imports/<uuid:import_id>/",
-        views.delete_import,
-        name="delete-import",
+        views.import_detail,
+        name="import-detail",
     ),
 
-    # Редактирование и удаление отдельной записи
+    # Редактирование и удаление отдельной позиции
     path(
         "items/<uuid:item_id>/",
         views.update_item,

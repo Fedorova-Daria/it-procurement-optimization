@@ -1,0 +1,623 @@
+/* =========================================
+   Затемнение фона и контейнер модального окна
+========================================= */
+
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  overflow-y: auto;
+  background: rgba(15, 23, 42, 0.55);
+  backdrop-filter: blur(3px);
+}
+
+.modal {
+  position: relative;
+  width: 100%;
+  max-width: 560px;
+  max-height: calc(100vh - 40px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 14px;
+  box-shadow: 0 20px 60px rgba(15, 23, 42, 0.2);
+  animation: modal-appear 0.18s ease-out;
+}
+
+.modal--large {
+  max-width: 900px;
+}
+
+.modal--wide {
+  max-width: 1100px;
+}
+
+@keyframes modal-appear {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.99);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* =========================================
+   Заголовок модального окна
+========================================= */
+
+.modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 22px 24px;
+  border-bottom: 1px solid #e5e7eb;
+  flex-shrink: 0;
+}
+
+.modal-header__content {
+  min-width: 0;
+}
+
+.modal-header h2 {
+  margin: 0;
+  color: #111827;
+  font-size: 19px;
+  font-weight: 700;
+}
+
+.modal-header p {
+  margin: 7px 0 0;
+  color: #6b7280;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.modal-close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  flex-shrink: 0;
+  border: none;
+  border-radius: 7px;
+  color: #6b7280;
+  background: transparent;
+  font-size: 20px;
+  transition: background 0.2s ease;
+}
+
+.modal-close:hover {
+  color: #111827;
+  background: #f3f4f6;
+}
+
+/* =========================================
+   Основное содержимое
+========================================= */
+
+.modal-body {
+  padding: 22px 24px;
+  overflow-y: auto;
+  flex: 1;
+  min-height: 0;
+}
+
+.modal-description {
+  margin: 0 0 18px;
+  color: #6b7280;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+/* =========================================
+   Нижняя панель
+========================================= */
+
+.modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 10px;
+  padding: 17px 24px;
+  border-top: 1px solid #e5e7eb;
+  background: #ffffff;
+  flex-shrink: 0;
+}
+
+/* =========================================
+   Формы
+========================================= */
+
+.form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-bottom: 17px;
+}
+
+.form-group:last-child {
+  margin-bottom: 0;
+}
+
+.form-label {
+  color: #374151;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.form-hint {
+  color: #9ca3af;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.form-control {
+  width: 100%;
+  min-height: 40px;
+  padding: 9px 12px;
+  outline: none;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  color: #374151;
+  background: #ffffff;
+  font-size: 13px;
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.form-control:focus {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+}
+
+.form-control:disabled {
+  color: #9ca3af;
+  background: #f9fafb;
+  cursor: not-allowed;
+}
+
+.form-control--error {
+  border-color: #dc2626;
+}
+
+.form-error {
+  color: #dc2626;
+  font-size: 12px;
+}
+
+/* =========================================
+   Загрузка Excel
+========================================= */
+
+.file-upload {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 180px;
+  padding: 24px;
+  border: 2px dashed #cbd5e1;
+  border-radius: 10px;
+  background: #f8fafc;
+  text-align: center;
+  cursor: pointer;
+  transition:
+    border-color 0.2s ease,
+    background 0.2s ease;
+}
+
+.file-upload:hover {
+  border-color: #2563eb;
+  background: #eff6ff;
+}
+
+.file-upload__icon {
+  color: #2563eb;
+  font-size: 32px;
+}
+
+.file-upload__title {
+  color: #374151;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.file-upload__description {
+  color: #9ca3af;
+  font-size: 12px;
+}
+
+.file-upload input[type='file'] {
+  display: none;
+}
+
+.file-selected {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid #bfdbfe;
+  border-radius: 8px;
+  background: #eff6ff;
+}
+
+.file-selected__name {
+  min-width: 0;
+  color: #1d4ed8;
+  font-size: 13px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.file-selected__size {
+  color: #6b7280;
+  font-size: 11px;
+}
+
+/* =========================================
+   Сопоставление столбцов
+========================================= */
+
+.mapping-info {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 18px;
+  padding: 13px 15px;
+  border: 1px solid #bfdbfe;
+  border-radius: 8px;
+  background: #eff6ff;
+}
+
+.mapping-info__text {
+  color: #1e40af;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.mapping-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.mapping-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 24px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  background: #ffffff;
+}
+
+.mapping-row__source {
+  min-width: 0;
+}
+
+.mapping-row__source-label {
+  margin-bottom: 5px;
+  color: #9ca3af;
+  font-size: 10px;
+  text-transform: uppercase;
+  font-weight: 700;
+}
+
+.mapping-row__source-value {
+  color: #374151;
+  font-size: 13px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.mapping-row__arrow {
+  color: #9ca3af;
+  text-align: center;
+  font-size: 18px;
+}
+
+.mapping-row__target {
+  min-width: 0;
+}
+
+.mapping-row__target select {
+  width: 100%;
+}
+
+.mapping-required {
+  display: inline-block;
+  margin-left: 5px;
+  color: #dc2626;
+  font-size: 11px;
+}
+
+/* =========================================
+   Предварительный просмотр Excel
+========================================= */
+
+.preview-section {
+  margin-top: 24px;
+}
+
+.preview-section__header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.preview-section__header h3 {
+  margin: 0;
+  color: #374151;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.preview-section__count {
+  color: #9ca3af;
+  font-size: 11px;
+}
+
+.preview-table-wrapper {
+  width: 100%;
+  max-height: 300px;
+  overflow: auto;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+}
+
+.preview-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11px;
+  text-align: left;
+}
+
+.preview-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 10px;
+  color: #6b7280;
+  background: #f9fafb;
+  border-bottom: 1px solid #e5e7eb;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.preview-table td {
+  padding: 9px 10px;
+  color: #4b5563;
+  border-bottom: 1px solid #f1f3f5;
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.preview-table tr:last-child td {
+  border-bottom: none;
+}
+
+/* =========================================
+   Редактирование закупочной записи
+========================================= */
+
+.edit-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.edit-form-grid .form-group {
+  margin-bottom: 0;
+}
+
+.edit-form-grid__full {
+  grid-column: 1 / -1;
+}
+
+.extra-editor {
+  margin-top: 22px;
+  padding-top: 20px;
+  border-top: 1px solid #e5e7eb;
+}
+
+.extra-editor__header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.extra-editor__header h3 {
+  margin: 0;
+  color: #374151;
+  font-size: 14px;
+}
+
+.extra-editor__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 36px;
+  gap: 8px;
+  margin-bottom: 9px;
+}
+
+.extra-editor__remove {
+  width: 36px;
+  height: 40px;
+  border: 1px solid #fecaca;
+  border-radius: 7px;
+  color: #dc2626;
+  background: #fff7f7;
+}
+
+.extra-editor__remove:hover {
+  background: #fee2e2;
+}
+
+/* =========================================
+   Подтверждение удаления
+========================================= */
+
+.delete-modal {
+  max-width: 430px;
+  padding-top: 26px;
+}
+
+.delete-modal__icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  margin: 0 auto 15px;
+  border-radius: 50%;
+  color: #dc2626;
+  background: #fee2e2;
+  font-size: 25px;
+  font-weight: 700;
+}
+
+.delete-modal__content {
+  padding: 0 24px 22px;
+  text-align: center;
+}
+
+.delete-modal__content h2 {
+  margin: 0 0 9px;
+  color: #111827;
+  font-size: 18px;
+}
+
+.delete-modal__content p {
+  margin: 0;
+  color: #6b7280;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.delete-modal__footer {
+  justify-content: center;
+  padding-top: 15px;
+}
+
+/* =========================================
+   Сообщения и состояния внутри модальных окон
+========================================= */
+
+.modal-error {
+  margin-top: 14px;
+  padding: 11px 13px;
+  border: 1px solid #fecaca;
+  border-radius: 7px;
+  color: #b91c1c;
+  background: #fef2f2;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.modal-success {
+  margin-top: 14px;
+  padding: 11px 13px;
+  border: 1px solid #a7f3d0;
+  border-radius: 7px;
+  color: #047857;
+  background: #ecfdf5;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.modal-loading {
+  padding: 25px;
+  color: #6b7280;
+  text-align: center;
+  font-size: 13px;
+}
+
+/* =========================================
+   Адаптивность
+========================================= */
+
+@media (max-width: 650px) {
+  .modal-overlay {
+    align-items: flex-start;
+    padding: 10px;
+  }
+
+  .modal {
+    max-height: calc(100vh - 20px);
+    margin: auto 0;
+  }
+
+  .modal-header,
+  .modal-body {
+    padding: 17px;
+  }
+
+  .modal-footer {
+    padding: 14px 17px;
+  }
+
+  .mapping-row {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+
+  .mapping-row__arrow {
+    transform: rotate(90deg);
+  }
+
+  .edit-form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .edit-form-grid__full {
+    grid-column: auto;
+  }
+
+  .extra-editor__row {
+    grid-template-columns: 1fr 1fr 36px;
+  }
+
+  .delete-modal__content {
+    padding-right: 17px;
+    padding-left: 17px;
+  }
+}
+
+@media (max-width: 400px) {
+  .modal-footer {
+    flex-direction: column-reverse;
+  }
+
+  .modal-footer .button {
+    width: 100%;
+  }
+
+  .extra-editor__row {
+    grid-template-columns: 1fr;
+  }
+
+  .extra-editor__remove {
+    width: 100%;
+  }
+}

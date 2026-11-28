@@ -6,6 +6,8 @@ from rest_framework.decorators import api_view, parser_classes
 from rest_framework.parsers import MultiPartParser
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
+from django.db.models import Q
+from django.shortcuts import get_object_or_404
 
 from drf_spectacular.utils import extend_schema
 from drf_spectacular.openapi import OpenApiTypes
@@ -17,6 +19,7 @@ from .serializers import (
     ProcurementItemUpdateSerializer,
     CommitRequestSerializer,
     UploadResponseSerializer,
+    DataImportUpdateSerializer,
 )
 from .services import save_temp_file, get_preview, commit_import
 from .validators import validate_excel_file
@@ -199,14 +202,23 @@ def list_import_items(request, import_id):
         )
 
     paginator = ItemsPagination()
+    search = request.query_params.get("search", "").strip()
+
     items = data_import.items.all()
+
+    if search:
+        items = items.filter(
+            Q(nomenclature__icontains=search)
+            | Q(destination__icontains=search)
+            | Q(purpose__icontains=search)
+            | Q(unit__icontains=search)
+        )
     page = paginator.paginate_queryset(items, request)
 
     serializer = ProcurementItemSerializer(page, many=True)
     response_data = paginator.get_paginated_response(serializer.data).data
     response_data["import_id"] = str(data_import.id)
     return Response(response_data)
-
 
 # ─── 4.6. PATCH + DELETE записи ─────────────────────────────────────────────
 
@@ -240,16 +252,38 @@ def update_item(request, item_id):
 
 # ─── 4.7. Удаление всей таблицы ─────────────────────────────────────────────
 
-@api_view(["DELETE"])
-def delete_import(request, import_id):
-    """DELETE /api/imports/{id}/ — удалить всю таблицу."""
-    try:
-        data_import = DataImport.objects.get(id=import_id)
-    except DataImport.DoesNotExist:
+
+@api_view(["PATCH", "DELETE"])
+def import_detail(request, import_id):
+    """
+    PATCH /api/imports/{id}/ — редактирование импорта.
+    DELETE /api/imports/{id}/ — удаление импорта.
+    """
+
+    data_import = get_object_or_404(
+        DataImport,
+        pk=import_id,
+    )
+
+    # Удаление импорта
+    if request.method == "DELETE":
+        data_import.delete()
+
         return Response(
-            {"error": "Таблица не найдена."},
-            status=status.HTTP_404_NOT_FOUND,
+            status=status.HTTP_204_NO_CONTENT
         )
 
-    data_import.delete()  # CASCADE удалит связанные items
-    return Response(status=status.HTTP_204_NO_CONTENT)
+    # Редактирование импорта
+    serializer = DataImportUpdateSerializer(
+        data_import,
+        data=request.data,
+        partial=True,
+    )
+
+    serializer.is_valid(raise_exception=True)
+    serializer.save()
+
+    return Response(
+        DataImportListSerializer(data_import).data,
+        status=status.HTTP_200_OK,
+    )

@@ -1,44 +1,46 @@
 
 # syntax=docker/dockerfile:1
 
-# Этап 1. Сборка React
-FROM node:20-alpine AS build
+# ==========================================
+# Этап 1. Сборка React + Vite
+# ==========================================
+FROM node:22-alpine AS build
 
 WORKDIR /app
 
-# Копируем только файлы зависимостей
-COPY package*.json ./
+# Копируем файлы зависимостей
+COPY package.json package-lock.json* ./
 
-# Используем package-lock.json, если он существует
+# Устанавливаем зависимости
+# Если package-lock.json есть, используем npm ci
+# Если его нет, используем npm install
 RUN --mount=type=cache,target=/root/.npm \
-    sh -c 'if [ -f package-lock.json ]; then npm ci; else npm install; fi'
+    if [ -f package-lock.json ]; then \
+        npm ci --include=dev; \
+    else \
+        npm install --include=dev; \
+    fi
 
-# Копируем исходники
+# Копируем исходный код и конфигурации
 COPY . .
 
 # Собираем приложение
 RUN npm run build
 
-# Поддерживаем как Create React App (build),
-# так и Vite (dist)
-RUN mkdir -p /static && \
-    if [ -d /app/build ]; then \
-        cp -a /app/build/. /static/; \
-    elif [ -d /app/dist ]; then \
-        cp -a /app/dist/. /static/; \
-    else \
-        echo "ERROR: React build directory not found"; \
-        exit 1; \
-    fi
 
+# ==========================================
 # Этап 2. Nginx
-FROM nginx:1.27-alpine
+# ==========================================
+FROM nginx:1.27-alpine AS production
 
+# Удаляем стандартную конфигурацию Nginx
 RUN rm -f /etc/nginx/conf.d/default.conf
 
+# Копируем конфигурацию Nginx
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 
-COPY --from=build /static/ /usr/share/nginx/html/
+# Копируем собранное React-приложение
+COPY --from=build /app/dist/ /usr/share/nginx/html/
 
 EXPOSE 80
 
