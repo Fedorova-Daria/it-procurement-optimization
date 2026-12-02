@@ -12,6 +12,8 @@ from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema
 from drf_spectacular.openapi import OpenApiTypes
 
+from .analytics import build_dashboard
+from .analytics_serializers import AnalyticsQuerySerializer, AnalyticsResponseSerializer
 from .models import DataImport, ProcurementItem
 from .serializers import (
     DataImportListSerializer,
@@ -287,3 +289,19 @@ def import_detail(request, import_id):
         DataImportListSerializer(data_import).data,
         status=status.HTTP_200_OK,
     )
+
+
+# ─── Аналитика закупок ──────────────────────────────────────────────────────
+
+@extend_schema(
+    parameters=[AnalyticsQuerySerializer],
+    responses={200: AnalyticsResponseSerializer, 400: OpenApiTypes.OBJECT},
+)
+@api_view(["GET"])
+def procurement_analytics(request):
+    """GET /api/analytics/ — показатели и ряды для дашборда по закупкам."""
+    filters = AnalyticsQuerySerializer(data=request.query_params)
+    filters.is_valid(raise_exception=True)
+
+    dashboard = build_dashboard(**filters.validated_data)
+    return Response(AnalyticsResponseSerializer(dashboard).data)

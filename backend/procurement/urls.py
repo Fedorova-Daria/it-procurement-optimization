@@ -53,4 +53,11 @@ urlpatterns = [
         views.update_item,
         name="update-item",
     ),
+
+    # Агрегаты для дашборда
+    path(
+        "analytics/",
+        views.procurement_analytics,
+        name="analytics",
+    ),
 ]
