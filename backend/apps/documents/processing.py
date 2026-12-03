@@ -20,10 +20,14 @@ _paddle_ocr = None
 _layoutlm_pipeline = None
 
 
-def extract_text(file_path: str) -> str:
+def extract_content(file_path: str) -> dict:
     """
-    Главная точка входа: выбирает стратегию извлечения текста по расширению файла.
-    Вызывается из DocumentViewSet.process (см. views.py).
+    Главная точка входа: выбирает стратегию по расширению файла и возвращает
+    {"text": str, "tables": list[dict]}. Вызывается из DocumentViewSet.process.
+
+    Таблицы извлекаются только для форматов, которые разбирает Docling.
+    PaddleOCR (изображения) отдаёт лишь строки текста без структуры таблиц,
+    поэтому для картинок tables всегда пустой.
     """
     path = Path(file_path)
     suffix = path.suffix.lower()
@@ -31,15 +35,21 @@ def extract_text(file_path: str) -> str:
     if suffix in TEXT_BASED_EXTENSIONS:
         return _extract_with_docling(path)
     if suffix in IMAGE_EXTENSIONS:
-        return _extract_with_paddleocr(path)
+        return {"text": _extract_with_paddleocr(path), "tables": []}
     raise ValueError(f"Неподдерживаемый формат файла: {suffix}")
 
 
-def _extract_with_docling(path: Path) -> str:
+def extract_text(file_path: str) -> str:
+    """Только текст — оставлено для обратной совместимости."""
+    return extract_content(file_path)["text"]
+
+
+def _extract_with_docling(path: Path) -> dict:
     """
     Docling читает PDF/DOCX/PPTX/HTML и понимает СТРУКТУРУ документа —
     заголовки, таблицы, списки, а не просто "суп из текста", как обычный OCR.
     Для сканированных PDF Docling сам подключает OCR под капотом.
+    Документ конвертируется один раз: из результата берём и markdown, и таблицы.
     """
     global _docling_converter
     if _docling_converter is None:
@@ -49,7 +59,60 @@ def _extract_with_docling(path: Path) -> str:
         _docling_converter = DocumentConverter()
 
     result = _docling_converter.convert(str(path))
-    return result.document.export_to_markdown()
+    document = result.document
+    return {
+        "text": document.export_to_markdown(),
+        "tables": _tables_from_docling(document),
+    }
+
+
+def _column_labels(df) -> list:
+    """Подписи колонок: если у таблицы нет шапки, pandas отдаёт 0,1,2… — заменяем на «Колонка N»."""
+    import pandas as pd
+
+    if isinstance(df.columns, pd.RangeIndex):
+        return [f"Колонка {i + 1}" for i in range(len(df.columns))]
+
+    labels = []
+    for i, column in enumerate(df.columns):
+        if isinstance(column, tuple):  # MultiIndex: склеиваем уровни шапки
+            label = " / ".join(str(part) for part in column if part not in ("", None))
+        else:
+            label = str(column)
+        labels.append(label.strip() or f"Колонка {i + 1}")
+    return labels
+
+
+def _tables_from_docling(document) -> list:
+    """
+    Превращает таблицы Docling в простые JSON-совместимые словари:
+    {"index", "page", "columns", "rows"}. Ячейки хранятся строками —
+    так число "1 250,50" не теряет форматирование.
+    """
+    tables = []
+    for table in getattr(document, "tables", []) or []:
+        try:
+            try:
+                df = table.export_to_dataframe(doc=document)
+            except TypeError:  # старые версии Docling не принимают аргумент doc
+                df = table.export_to_dataframe()
+            df = df.fillna("").astype(str)
+        except Exception:
+            logger.exception("Не удалось разобрать таблицу #%s, пропускаю её", len(tables))
+            continue
+
+        provenance = getattr(table, "prov", None)
+        page = provenance[0].page_no if provenance else None
+
+        tables.append(
+            {
+                "index": len(tables),
+                "page": page,
+                "columns": _column_labels(df),
+                "rows": [list(row) for row in df.itertuples(index=False, name=None)],
+            }
+        )
+    return tables
 
 
 def _extract_with_paddleocr(path: Path) -> str:

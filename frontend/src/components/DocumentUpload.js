@@ -115,9 +115,14 @@ export default function DocumentUpload() {
 
       <div className="documents-header">
         <h2>Документы</h2>
-        <button type="button" onClick={loadDocuments} disabled={isLoadingList}>
-          Обновить
-        </button>
+        <div className="documents-actions">
+          <a className="download-all-btn" href="/api/documents/download-all/" download>
+            Скачать все файлы
+          </a>
+          <button type="button" onClick={loadDocuments} disabled={isLoadingList}>
+            Обновить
+          </button>
+        </div>
       </div>
 
       {listError && <p className="error-text">Ошибка: {listError}</p>}
@@ -133,6 +138,9 @@ export default function DocumentUpload() {
               <div className="document-item">
                 <a href={doc.file} target="_blank" rel="noreferrer">
                   {doc.file.split("/").pop()}
+                </a>
+                <a className="download-document-btn" href={`/api/documents/${doc.id}/download/`} download>
+                  Скачать файлы
                 </a>
                 <StatusBadge status={doc.status} />
                 <span className="document-date">{new Date(doc.created_at).toLocaleString()}</span>

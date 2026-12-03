@@ -42,6 +42,29 @@
   justify-content: space-between;
 }
 
+.documents-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.download-all-btn,
+.download-document-btn {
+  display: inline-block;
+  cursor: pointer;
+  border: 1px solid #ccc;
+  background: #f5f5f5;
+  border-radius: 4px;
+  padding: 0.4rem 0.7rem;
+  color: #2c3e50;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.download-document-btn {
+  flex: 0 0 auto;
+}
+
 .error-text {
   color: #c0392b;
 }

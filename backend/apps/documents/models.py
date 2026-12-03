@@ -14,6 +14,9 @@ class Document(models.Model):
     file = models.FileField(upload_to="documents/%Y/%m/%d/")
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="uploaded")
     extracted_text = models.TextField(blank=True, default="")
+    # Таблицы, найденные Docling при обработке (см. processing.extract_content).
+    # Формат: [{"index": 0, "page": 3, "columns": [...], "rows": [[...], ...]}, ...]
+    tables = models.JSONField(default=list, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
