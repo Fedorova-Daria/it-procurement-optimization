@@ -7,6 +7,11 @@ app_name = "procurement"
 urlpatterns = [
     # Загрузка Excel
     path(
+        "imports/export-all/",
+        views.export_all_imports,
+        name="export-all-imports",
+    ),
+    path(
         "imports/upload/",
         views.upload_excel,
         name="upload-excel",
@@ -34,6 +39,11 @@ urlpatterns = [
     ),
 
     # Просмотр позиций импорта
+    path(
+        "imports/<uuid:import_id>/export/",
+        views.export_import,
+        name="export-import",
+    ),
     path(
         "imports/<uuid:import_id>/items/",
         views.list_import_items,

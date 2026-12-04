@@ -1,7 +1,8 @@
-import { FilePlus2, Pencil, RefreshCw, Table2, Trash2 } from 'lucide-react';
+import { Download, FilePlus2, Pencil, RefreshCw, Table2, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 
 import * as procurementApi from '@/api/procurement';
+import { getAllImportsExportUrl, getImportExportUrl } from '@/api/procurement';
 import ColumnMappingModal from '@/components/modals/ColumnMappingModal';
 import DeleteConfirmModal from '@/components/modals/DeleteConfirmModal';
 import EditImportModal from '@/components/modals/EditImportModal';
@@ -153,6 +154,10 @@ export default function FilesSection({
             <FilePlus2 size={15} />
             Загрузить Excel
           </button>
+          <a className='btn btn--outline' href={getAllImportsExportUrl()} download>
+            <Download size={15} />
+            Скачать всё
+          </a>
         </div>
       </div>
 
@@ -246,6 +251,15 @@ export default function FilesSection({
                   {formatDate(item.created_at)}
                 </span>
                 <div className='import-card__actions'>
+                  <a
+                    className='btn btn--ghost btn--small btn--icon'
+                    href={getImportExportUrl(item.id, 'zip')}
+                    download
+                    title='Скачать исходный файл и актуальные данные'
+                    aria-label={`Скачать файлы ${item.name}`}
+                  >
+                    <Download size={14} />
+                  </a>
                   <button
                     type='button'
                     className='btn btn--outline btn--small'

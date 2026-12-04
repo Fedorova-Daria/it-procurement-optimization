@@ -2,6 +2,7 @@ import os
 import uuid
 import json
 import logging
+from django.core.files.base import ContentFile
 from pathlib import Path
 from decimal import Decimal, InvalidOperation
 from datetime import date, datetime
@@ -251,6 +252,7 @@ def commit_import(
             name=name, filename=original_filename,
             data_type=data_type, year=year, row_count=0,
         )
+        data_import.source_file.save(filepath.name, ContentFile(filepath.read_bytes()), save=True)
 
         for row_idx, row in df.iterrows():
             row_num = row_idx + 2

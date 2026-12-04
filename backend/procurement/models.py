@@ -14,6 +14,7 @@ class DataImport(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     name = models.CharField("Название таблицы", max_length=255)
     filename = models.CharField("Название исходного Excel", max_length=255)
+    source_file = models.FileField("Исходный файл", upload_to="imports/%Y/%m/%d/", null=True, blank=True)
     data_type = models.CharField("Тип данных", max_length=20, choices=DATA_TYPE_CHOICES)
     year = models.IntegerField("Год закупки", null=True, blank=True)
     created_at = models.DateTimeField("Дата загрузки", auto_now_add=True)

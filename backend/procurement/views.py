@@ -1,4 +1,10 @@
 import logging
+import csv
+import io
+import re
+import zipfile
+from openpyxl import Workbook
+from django.http import HttpResponse
 
 from django.db import connection
 from rest_framework import status
@@ -182,6 +188,84 @@ def list_imports(request):
 
     serializer = DataImportListSerializer(queryset, many=True)
     return Response({"results": serializer.data})
+
+
+def _make_import_export(data_import, file_format="xlsx"):
+    """Собирает актуальные (включая отредактированные) строки импорта."""
+    rows = list(data_import.items.all().values(
+        "nomenclature", "quantity", "unit", "unit_price", "total_amount",
+        "destination", "purpose", "extra_fields",
+    ))
+    headers = ["Номенклатура", "Количество", "Ед. изм.", "Цена за ед.", "Сумма", "Подразделение", "Назначение"]
+    extras = sorted({key for row in rows for key in (row["extra_fields"] or {})})
+    headers += extras
+    matrix = [[row["nomenclature"], row["quantity"], row["unit"], row["unit_price"], row["total_amount"], row["destination"], row["purpose"]] + [(row["extra_fields"] or {}).get(k, "") for k in extras] for row in rows]
+    buffer = io.BytesIO()
+    if file_format == "csv":
+        text = io.StringIO(newline="")
+        writer = csv.writer(text, delimiter=";", lineterminator="\r\n")
+        writer.writerow(headers)
+        writer.writerows(matrix)
+        return text.getvalue().encode("utf-8-sig"), "text/csv; charset=utf-8", "csv"
+    workbook = Workbook()
+    sheet = workbook.active
+    sheet.title = "Данные"
+    sheet.append(headers)
+    for row in matrix:
+        sheet.append(row)
+    workbook.save(buffer)
+    return buffer.getvalue(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "xlsx"
+
+
+def _safe_export_name(value):
+    return re.sub(r"[^\w.-]+", "_", value, flags=re.UNICODE).strip("._") or "table"
+
+
+@api_view(["GET"])
+def export_import(request, import_id):
+    data_import = get_object_or_404(DataImport, pk=import_id)
+    # `format` зарезервирован DRF для content negotiation и приводит к 404
+    # при format=xlsx/csv, поэтому используем отдельный параметр.
+    file_format = request.query_params.get("file_format", "xlsx").lower()
+    if file_format not in {"xlsx", "csv", "zip"}:
+        return Response({"error": "file_format должен быть xlsx, csv или zip"}, status=400)
+    name = _safe_export_name(data_import.name)
+    if file_format != "zip":
+        content, content_type, extension = _make_import_export(data_import, file_format)
+        response = HttpResponse(content, content_type=content_type)
+        response["Content-Disposition"] = f'attachment; filename="{name}.{extension}"'
+        return response
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+        content, _, ext = _make_import_export(data_import)
+        archive.writestr(f"{name}/data.{ext}", content)
+        if data_import.source_file:
+            with data_import.source_file.open("rb") as source:
+                archive.writestr(f"{name}/source_{_safe_export_name(data_import.filename)}", source.read())
+    response = HttpResponse(buffer.getvalue(), content_type="application/zip")
+    response["Content-Disposition"] = f'attachment; filename="{name}.zip"'
+    return response
+
+
+@api_view(["GET"])
+def export_all_imports(request):
+    imports = DataImport.objects.prefetch_related("items").all()
+    if not imports.exists():
+        return Response({"error": "Нет таблиц для выгрузки."}, status=404)
+    buffer = io.BytesIO()
+    used = set()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+        for data_import in imports:
+            base = _safe_export_name(data_import.name)
+            folder = f"{base}_{str(data_import.id)[:8]}"
+            content, _, ext = _make_import_export(data_import)
+            archive.writestr(f"{folder}/data.{ext}", content)
+            if data_import.source_file:
+                with data_import.source_file.open("rb") as source:
+                    archive.writestr(f"{folder}/source_{_safe_export_name(data_import.filename)}", source.read())
+    response = HttpResponse(buffer.getvalue(), content_type="application/zip")
+    response["Content-Disposition"] = 'attachment; filename="all_tables.zip"'
+    return response
 
 
 # ─── 4.5. Содержимое таблицы ────────────────────────────────────────────────

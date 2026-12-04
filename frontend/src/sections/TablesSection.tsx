@@ -3,6 +3,7 @@ import {
   ChevronLeft,
   ChevronRight,
   MessageSquarePlus,
+  Download,
   Pencil,
   Palette,
   Search,
@@ -18,6 +19,7 @@ import type {
   ImportRecord,
   PurchaseItem,
 } from '@/types/procurement';
+import { getImportExportUrl } from '@/api/procurement';
 
 const PAGE_SIZE = 12;
 
@@ -485,6 +487,20 @@ export default function TablesSection({
             )}
 
             <span className='sheet-tools__spacer' />
+
+            {selectedId && (
+              <>
+                <a className='btn btn--outline btn--small' href={getImportExportUrl(selectedId, 'xlsx')} download>
+                  <Download size={14} /> Excel
+                </a>
+                <a className='btn btn--outline btn--small' href={getImportExportUrl(selectedId, 'csv')} download>
+                  CSV
+                </a>
+                <a className='btn btn--outline btn--small' href={getImportExportUrl(selectedId, 'zip')} download>
+                  Файлы ZIP
+                </a>
+              </>
+            )}
 
             {selected && (
               <>

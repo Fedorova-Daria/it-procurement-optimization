@@ -184,6 +184,14 @@ export async function getImports(): Promise<{ results: ImportRecord[] }> {
   return request<{ results: ImportRecord[] }>('/imports/');
 }
 
+export function getImportExportUrl(id: string, format: 'xlsx' | 'csv' | 'zip' = 'zip') {
+  return `${API_URL}/imports/${encodeURIComponent(id)}/export/?file_format=${format}`;
+}
+
+export function getAllImportsExportUrl() {
+  return `${API_URL}/imports/export-all/`;
+}
+
 export async function getItems(
   importId: string,
   page = 1,
