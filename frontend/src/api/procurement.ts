@@ -399,3 +399,168 @@ export async function saveAnnotations(
     JSON.stringify(annotations),
   );
 }
+
+// ---------------------------------------------------------------------------
+// Аналитика закупок
+// ---------------------------------------------------------------------------
+
+export interface AnalyticsFilters {
+  year?: number[];
+  data_type?: 'planned' | 'stock' | 'purchased';
+  destination?: string;
+  purpose?: string;
+}
+
+export interface AnalyticsOptions {
+  years: number[];
+  destinations: string[];
+  purposes: string[];
+}
+
+export interface AnalyticsDataTypes {
+  planned: number | null;
+  purchased: number | null;
+  stock: number | null;
+}
+
+export interface AnalyticsSummary extends AnalyticsDataTypes {
+  savings: number | null;
+  positions: number;
+  rows: number;
+  unpriced_rows: number;
+}
+
+export interface YearAmounts extends AnalyticsDataTypes {
+  year: number | null;
+}
+
+export interface WaterfallStep {
+  step: 'planned' | 'purchased' | 'remaining';
+  amount: number | null;
+}
+
+export interface TreemapItem {
+  nomenclature: string;
+  amount: number;
+  share_percent: number | null;
+}
+
+export interface TreemapGroup {
+  destination: string;
+  amount: number;
+  items: TreemapItem[];
+}
+
+export interface PurposeAmount {
+  purpose: string | null;
+  amount: number;
+  share_percent: number | null;
+}
+
+export interface DonutSlice extends PurposeAmount {
+  items: PurposeAmount[];
+}
+
+export interface HeatmapRow {
+  destination: string;
+  amounts: AnalyticsDataTypes;
+  normalized: AnalyticsDataTypes;
+}
+
+export interface ParetoItem {
+  nomenclature: string;
+  amount: number;
+  cumulative_percent: number | null;
+}
+
+export interface Pareto {
+  threshold_percent: number;
+  items: ParetoItem[];
+}
+
+export interface AnalyticsPosition {
+  nomenclature: string;
+  unit: string;
+}
+
+export interface QuantityRow extends AnalyticsPosition, AnalyticsDataTypes {}
+
+export interface ScatterPoint extends AnalyticsPosition {
+  planned_price: number;
+  purchased_price: number;
+  deviation_percent: number | null;
+}
+
+export interface PriceTrendPoint {
+  year: number;
+  price: number | null;
+  yoy_percent: number | null;
+}
+
+export interface PriceTrend extends AnalyticsPosition {
+  points: PriceTrendPoint[];
+}
+
+export interface Gauge {
+  percent: number | null;
+  in_range: boolean | null;
+}
+
+export interface DashboardGauges {
+  budget_execution: Gauge;
+  item_execution: Gauge;
+  stock_share: Gauge;
+  savings: Gauge;
+}
+
+export interface StockCoverage extends AnalyticsPosition {
+  purchased_quantity: number | null;
+  stock_quantity: number | null;
+  coverage_percent: number | null;
+}
+
+export type ProcurementAlertKind =
+  | 'overpayment'
+  | 'not_purchased'
+  | 'stock_excess'
+  | 'price_savings';
+
+export type ProcurementAlertSeverity = 'critical' | 'warning' | 'positive';
+
+export interface ProcurementAlert extends Omit<AnalyticsPosition, 'unit'> {
+  unit: string | null;
+  kind: ProcurementAlertKind;
+  severity: ProcurementAlertSeverity;
+  percent: number | null;
+}
+
+export interface AnalyticsResponse {
+  options: AnalyticsOptions;
+  summary: AnalyticsSummary;
+  grouped_bar: YearAmounts[];
+  waterfall: WaterfallStep[];
+  treemap: TreemapGroup[];
+  donut: DonutSlice[];
+  heatmap: HeatmapRow[];
+  pareto: Pareto;
+  quantities: QuantityRow[];
+  scatter: ScatterPoint[];
+  price_trends: PriceTrend[];
+  gauges: DashboardGauges;
+  stock_coverage: StockCoverage[];
+  alerts: ProcurementAlert[];
+}
+
+export async function getAnalytics(
+  filters: AnalyticsFilters = {},
+): Promise<AnalyticsResponse> {
+  const params = new URLSearchParams();
+
+  filters.year?.forEach((y) => params.append('year', String(y)));
+  if (filters.data_type) params.set('data_type', filters.data_type);
+  if (filters.destination) params.set('destination', filters.destination);
+  if (filters.purpose) params.set('purpose', filters.purpose);
+
+  const query = params.toString();
+  return request<AnalyticsResponse>(`/analytics/${query ? `?${query}` : ''}`);
+}
