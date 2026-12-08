@@ -3,6 +3,9 @@ import csv
 import io
 import re
 import zipfile
+from django.contrib.auth import authenticate, login, get_user_model
+from django.contrib.auth.models import Group
+from django.views.decorators.csrf import ensure_csrf_cookie
 from openpyxl import Workbook
 from django.http import HttpResponse
 
@@ -21,6 +24,7 @@ from drf_spectacular.openapi import OpenApiTypes
 from .analytics import build_dashboard
 from .analytics_serializers import AnalyticsQuerySerializer, AnalyticsResponseSerializer
 from .models import DataImport, ProcurementItem
+from .models import AccountProfile
 from .serializers import (
     DataImportListSerializer,
     ProcurementItemSerializer,
@@ -33,6 +37,108 @@ from .services import save_temp_file, get_preview, commit_import
 from .validators import validate_excel_file
 
 logger = logging.getLogger(__name__)
+
+ROLE_NAMES = ("Сотрудник", "Координатор", "Администратор")
+
+
+def _account_role(user):
+    roles = set(user.groups.values_list("name", flat=True))
+    return next((role for role in reversed(ROLE_NAMES) if role in roles), "Сотрудник")
+
+
+def _require_manager(request):
+    if not request.user.is_authenticated or _account_role(request.user) not in {"Координатор", "Администратор"}:
+        return Response({"detail": "Недостаточно прав."}, status=403)
+    return None
+
+
+@api_view(["GET", "POST", "PATCH"])
+def accounts_api(request):
+    denied = _require_manager(request)
+    if denied:
+        return denied
+    User = get_user_model()
+    if request.method == "GET":
+        data = []
+        for user in User.objects.prefetch_related("groups").all().order_by("username"):
+            try: phone = user.account_profile.phone
+            except AccountProfile.DoesNotExist: phone = ""
+            role = _account_role(user)
+            if _account_role(request.user) == "Координатор" and role != "Сотрудник":
+                continue
+            data.append({"id": user.id, "login": user.username, "phone": phone, "role": role, "active": user.is_active})
+        return Response(data)
+    if request.method == "POST":
+        actor_role = _account_role(request.user)
+        role = "Сотрудник" if actor_role == "Координатор" else request.data.get("role")
+        login_name = request.data.get("login") or {"Сотрудник":"str", "Координатор":"cord", "Администратор":"admin"}.get(role)
+        if role not in ROLE_NAMES or (role != "Сотрудник" and actor_role != "Администратор"):
+            return Response({"detail":"Недопустимая роль."}, status=400)
+        password = request.data.get("password", "")
+        phone = request.data.get("phone", "")
+        if phone and not re.fullmatch(r"\+?\d+", phone):
+            return Response({"detail": "Телефон может содержать только цифры и необязательный + в начале."}, status=400)
+        if len(password) < 8:
+            return Response({"detail":"Задайте пароль длиной не менее 8 символов."}, status=400)
+        if User.objects.filter(username=login_name).exists():
+            return Response({"detail":"Такой логин уже существует."}, status=400)
+        user = User.objects.create_user(username=login_name, password=password, is_active=True)
+        user.groups.add(Group.objects.get(name=role))
+        AccountProfile.objects.create(user=user, phone=phone)
+        return Response({"id":user.id,"login":user.username,"role":role,"active":user.is_active}, status=201)
+    target = get_object_or_404(User, pk=request.data.get("id"))
+    role = _account_role(target)
+    actor_role = _account_role(request.user)
+    if (actor_role == "Координатор" and role != "Сотрудник") or (actor_role != "Администратор" and role == "Администратор"):
+        return Response({"detail":"Недостаточно прав для этого аккаунта."}, status=403)
+    if "active" in request.data:
+        if target.pk == request.user.pk and not bool(request.data["active"]):
+            return Response({"detail": "Нельзя отключить собственный аккаунт администратора."}, status=400)
+        target.is_active = bool(request.data["active"])
+    requested_role = request.data.get("role")
+    if requested_role is not None:
+        if actor_role != "Администратор" or requested_role not in ROLE_NAMES:
+            return Response({"detail": "Только администратор может назначать роли."}, status=403)
+        role = requested_role
+    if request.data.get("password"):
+        if len(request.data["password"]) < 8: return Response({"detail":"Пароль должен содержать минимум 8 символов."}, status=400)
+        target.set_password(request.data["password"])
+    target.save()
+    if requested_role is not None:
+        target.groups.set([Group.objects.get(name=requested_role)])
+    profile, _ = AccountProfile.objects.get_or_create(user=target)
+    if "phone" in request.data:
+        if request.data["phone"] and not re.fullmatch(r"\+?\d+", request.data["phone"]):
+            return Response({"detail": "Телефон может содержать только цифры и необязательный + в начале."}, status=400)
+        profile.phone = request.data["phone"]
+        profile.save()
+    return Response({"id":target.id,"login":target.username,"phone":profile.phone,"role":role,"active":target.is_active})
+
+
+@api_view(["POST"])
+def login_view(request):
+    username = request.data.get("username", "")
+    password = request.data.get("password", "")
+    user = authenticate(request, username=username, password=password)
+    if user is None:
+        return Response({"detail": "Неверный логин или пароль."}, status=status.HTTP_400_BAD_REQUEST)
+    login(request, user)
+    request.session.set_expiry(300)
+    return Response({"username": user.get_username(), "roles": list(user.groups.values_list("name", flat=True))})
+
+
+@api_view(["GET"])
+def current_user_view(request):
+    if not request.user.is_authenticated:
+        return Response({"detail": "Не выполнен вход."}, status=401)
+    request.session.set_expiry(300)
+    return Response({"username": request.user.get_username(), "roles": list(request.user.groups.values_list("name", flat=True))})
+
+
+@ensure_csrf_cookie
+@api_view(["GET"])
+def csrf_token_view(request):
+    return Response({"detail": "CSRF cookie set"})
 
 
 # ─── Health ─────────────────────────────────────────────────────────────────

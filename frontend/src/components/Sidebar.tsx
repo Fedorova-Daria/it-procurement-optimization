@@ -1,4 +1,4 @@
-import { BarChart3, FileCheck2, FileUp, Table2, X } from 'lucide-react';
+import { BarChart3, FileCheck2, FileUp, Table2, X, Users } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 
 import type { SectionKey } from '@/App';
@@ -8,6 +8,7 @@ interface SidebarProps {
   section: SectionKey;
   onSelect: (section: SectionKey) => void;
   onClose: () => void;
+  accountRole: string;
 }
 
 const NAV_ITEMS: { key: SectionKey; label: string; icon: typeof FileUp }[] = [
@@ -15,6 +16,7 @@ const NAV_ITEMS: { key: SectionKey; label: string; icon: typeof FileUp }[] = [
   { key: 'tables', label: 'Таблицы', icon: Table2 },
   { key: 'analytics', label: 'Аналитика', icon: BarChart3 },
   { key: 'doccheck', label: 'Проверка документов', icon: FileCheck2 },
+  { key: 'accounts', label: 'Аккаунты', icon: Users },
 ];
 
 export default function Sidebar({
@@ -22,6 +24,7 @@ export default function Sidebar({
   section,
   onSelect,
   onClose,
+  accountRole,
 }: SidebarProps) {
   const panelRef = useRef<HTMLElement>(null);
 
@@ -74,7 +77,7 @@ export default function Sidebar({
         <nav className='sidebar__nav'>
           <span className='sidebar__label'>Разделы</span>
 
-          {NAV_ITEMS.map((item) => {
+          {NAV_ITEMS.filter((item) => item.key !== 'accounts' || accountRole !== 'Сотрудник').map((item) => {
             const Icon = item.icon;
             return (
               <button

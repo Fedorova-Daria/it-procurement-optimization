@@ -1,4 +1,4 @@
-import { Bell, Check } from 'lucide-react';
+import { Bell, Check, UserRound } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
 interface Notice {
@@ -40,15 +40,21 @@ const INITIAL_NOTICES: Notice[] = [
   },
 ];
 
-export default function Header({ sectionLabel }: { sectionLabel: string }) {
+export default function Header({ sectionLabel, onLogin }: { sectionLabel: string; onLogin: (role: string) => void }) {
   const [open, setOpen] = useState(false);
   const [notices, setNotices] = useState<Notice[]>(INITIAL_NOTICES);
+  const [loginOpen, setLoginOpen] = useState(false);
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [loginError, setLoginError] = useState('');
+  const [loginName, setLoginName] = useState('');
+  const [loginBusy, setLoginBusy] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
 
   const unread = notices.filter((notice) => !notice.read).length;
 
   useEffect(() => {
-    if (!open) return;
+    if (!open && !loginOpen) return;
 
     const onPointerDown = (event: PointerEvent) => {
       if (rootRef.current && !rootRef.current.contains(event.target as Node)) {
@@ -57,7 +63,10 @@ export default function Header({ sectionLabel }: { sectionLabel: string }) {
     };
 
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpen(false);
+      if (event.key === 'Escape') {
+        setOpen(false);
+        setLoginOpen(false);
+      }
     };
 
     document.addEventListener('pointerdown', onPointerDown);
@@ -67,10 +76,36 @@ export default function Header({ sectionLabel }: { sectionLabel: string }) {
       document.removeEventListener('pointerdown', onPointerDown);
       document.removeEventListener('keydown', onKeyDown);
     };
-  }, [open]);
+  }, [open, loginOpen]);
 
   const markAllRead = () => {
     setNotices((list) => list.map((notice) => ({ ...notice, read: true })));
+  };
+
+  const submitLogin = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setLoginBusy(true);
+    setLoginError('');
+    try {
+      await fetch('/api/auth/csrf/', { credentials: 'same-origin' });
+      const csrfToken = document.cookie.split('; ').find((part) => part.startsWith('csrftoken='))?.split('=').slice(1).join('=');
+      const response = await fetch('/api/auth/login/', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...(csrfToken ? { 'X-CSRFToken': decodeURIComponent(csrfToken) } : {}) },
+        credentials: 'same-origin',
+        body: JSON.stringify({ username, password }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || 'Не удалось войти');
+      setLoginName(data.username);
+      onLogin(data.roles.includes('Администратор') ? 'Администратор' : data.roles.includes('Координатор') ? 'Координатор' : 'Сотрудник');
+      setPassword('');
+      setLoginOpen(false);
+    } catch (error) {
+      setLoginError(error instanceof Error ? error.message : 'Ошибка входа');
+    } finally {
+      setLoginBusy(false);
+    }
   };
 
   return (
@@ -162,9 +197,21 @@ export default function Header({ sectionLabel }: { sectionLabel: string }) {
           )}
         </div>
 
-        <span className='avatar' title='Андрей Иванов — администратор'>
-          АИ
-        </span>
+        <div className='account' onMouseEnter={() => setLoginOpen(true)}>
+          <button type='button' className='avatar' title='Нажмите, чтобы открыть или закрыть вход' aria-label='Открыть или закрыть окно входа' aria-expanded={loginOpen} onClick={() => setLoginOpen((value) => !value)}>
+            {loginName ? loginName.slice(0, 2).toUpperCase() : <UserRound size={18} />}
+          </button>
+          {loginOpen && (
+            <form className='account__panel' onSubmit={submitLogin}>
+              <strong>Вход в систему</strong>
+              <label>Логин<input autoComplete='username' value={username} onChange={(event) => setUsername(event.target.value)} required /></label>
+              <label>Пароль<input type='password' autoComplete='current-password' value={password} onChange={(event) => setPassword(event.target.value)} required /></label>
+              {loginError && <span className='account__error'>{loginError}</span>}
+              {loginName && <span className='account__success'>Вы вошли как {loginName}</span>}
+              <button className='btn btn--primary' type='submit' disabled={loginBusy}>{loginBusy ? 'Входим…' : 'Войти'}</button>
+            </form>
+          )}
+        </div>
       </div>
     </header>
   );

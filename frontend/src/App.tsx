@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 import Burger from '@/components/Burger';
 import Header from '@/components/Header';
@@ -7,17 +7,19 @@ import AnalyticsSection from '@/sections/AnalyticsSection';
 import DocCheckSection from '@/sections/DocCheckSection';
 import FilesSection from '@/sections/FilesSection';
 import TablesSection from '@/sections/TablesSection';
+import AccountsSection from '@/sections/AccountsSection';
 
 import '@/styles/app.css';
 import '@/styles/table.css';
 
-export type SectionKey = 'files' | 'tables' | 'analytics' | 'doccheck';
+export type SectionKey = 'files' | 'tables' | 'analytics' | 'doccheck' | 'accounts';
 
 const SECTION_LABELS: Record<SectionKey, string> = {
   files: 'Загрузка файлов',
   tables: 'Таблицы',
   analytics: 'Аналитика',
   doccheck: 'Проверка документов',
+  accounts: 'Управление аккаунтами',
 };
 
 export default function App() {
@@ -25,6 +27,18 @@ export default function App() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
   const [focusImport, setFocusImport] = useState<string | null>(null);
+  const [role, setRole] = useState('Сотрудник');
+
+  useEffect(() => {
+    fetch('/api/auth/me/', { credentials: 'same-origin' })
+      .then(async (response) => response.ok ? response.json() : null)
+      .then((data) => {
+        if (!data) return;
+        const roles: string[] = data.roles || [];
+        setRole(roles.includes('Администратор') ? 'Администратор' : roles.includes('Координатор') ? 'Координатор' : 'Сотрудник');
+      })
+      .catch(() => undefined);
+  }, []);
 
   const handleSelectSection = useCallback((next: SectionKey) => {
     setSection(next);
@@ -42,7 +56,7 @@ export default function App() {
 
   return (
     <div className='app'>
-      <Header sectionLabel={SECTION_LABELS[section]} />
+      <Header sectionLabel={SECTION_LABELS[section]} onLogin={(nextRole) => setRole(nextRole)} />
 
       <Burger
         open={sidebarOpen}
@@ -55,6 +69,7 @@ export default function App() {
         section={section}
         onSelect={handleSelectSection}
         onClose={() => setSidebarOpen(false)}
+        accountRole={role}
       />
 
       <main className='main'>
@@ -74,6 +89,7 @@ export default function App() {
         )}
         {section === 'analytics' && <AnalyticsSection />}
         {section === 'doccheck' && <DocCheckSection />}
+        {section === 'accounts' && <AccountsSection role={role} />}
       </main>
     </div>
   );

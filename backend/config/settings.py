@@ -60,6 +60,10 @@ TEMPLATES = [
 
 WSGI_APPLICATION = "config.wsgi.application"
 
+# Сессия живёт 5 минут после последней активности, обращения продлевают её.
+SESSION_COOKIE_AGE = 300
+SESSION_SAVE_EVERY_REQUEST = True
+
 # --- База данных: PostgreSQL, параметры из .env ---
 DATABASES = {
     "default": {

@@ -5,6 +5,10 @@ from . import views
 app_name = "procurement"
 
 urlpatterns = [
+    path("accounts/", views.accounts_api, name="accounts"),
+    path("auth/login/", views.login_view, name="login"),
+    path("auth/csrf/", views.csrf_token_view, name="csrf-token"),
+    path("auth/me/", views.current_user_view, name="current-user"),
     # Загрузка Excel
     path(
         "imports/export-all/",
