@@ -11,7 +11,7 @@ import type {
   CommitResponse,
   CellValue,
 } from '@/types/procurement';
-
+import { notifyUnauthorized } from '@/context/AuthContext';
 const API_URL = '/api';
 
 type RequestOptions = RequestInit & {
@@ -23,17 +23,29 @@ async function request<T>(
   options: RequestOptions = {},
 ): Promise<T> {
   const isFormData = options.body instanceof FormData;
+  const method = (options.method ?? 'GET').toUpperCase();
+
+  const headers: Record<string, string> = {
+    ...(isFormData
+      ? {}
+      : options.body
+        ? { 'Content-Type': 'application/json' }
+        : {}),
+    ...(options.headers as Record<string, string> | undefined),
+  };
+
+  if (MUTATING_METHODS.has(method) && !headers['X-CSRFToken']) {
+    const csrfToken = await ensureCsrfToken();
+    if (csrfToken) {
+      headers['X-CSRFToken'] = csrfToken;
+    }
+  }
 
   const response = await fetch(`${API_URL}${path}`, {
     ...options,
-    headers: {
-      ...(isFormData
-        ? {}
-        : options.body
-          ? { 'Content-Type': 'application/json' }
-          : {}),
-      ...options.headers,
-    },
+    method,
+    credentials: 'same-origin',
+    headers,
   });
 
   if (response.status === 204) {
@@ -49,10 +61,36 @@ async function request<T>(
   }
 
   if (!response.ok) {
-    throw new Error(getErrorMessage(responseData, response.status));
+    if (response.status === 401 && path !== '/auth/login/') {
+      notifyUnauthorized();
+    }
+    throw new ApiError(
+      getErrorMessage(responseData, response.status),
+      response.status,
+    );
   }
 
   return responseData as T;
+}
+
+export async function getCurrentUser(): Promise<AuthUser> {
+  return request<AuthUser>('/auth/me/');
+}
+
+export async function login(
+  username: string,
+  password: string,
+): Promise<AuthUser> {
+  return request<AuthUser>('/auth/login/', {
+    method: 'POST',
+    body: JSON.stringify({ username, password }),
+  });
+}
+
+export async function logout(): Promise<void> {
+  // На бэкенде отдельного /auth/logout/ пока нет — локально очищаем состояние,
+  // а при необходимости можно добавить эндпоинт на Django.
+  return Promise.resolve();
 }
 
 function getErrorMessage(data: unknown, status: number): string {
@@ -184,7 +222,10 @@ export async function getImports(): Promise<{ results: ImportRecord[] }> {
   return request<{ results: ImportRecord[] }>('/imports/');
 }
 
-export function getImportExportUrl(id: string, format: 'xlsx' | 'csv' | 'zip' = 'zip') {
+export function getImportExportUrl(
+  id: string,
+  format: 'xlsx' | 'csv' | 'zip' = 'zip',
+) {
   return `${API_URL}/imports/${encodeURIComponent(id)}/export/?file_format=${format}`;
 }
 
@@ -406,4 +447,160 @@ export async function saveAnnotations(
     getAnnotationsStorageKey(importId),
     JSON.stringify(annotations),
   );
+}
+
+export type AuthRole = 'Сотрудник' | 'Координатор' | 'Администратор';
+
+export type AuthUser = {
+  username: string;
+  roles: string[];
+};
+
+export class ApiError extends Error {
+  status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+  }
+}
+
+const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+
+function readCsrfCookie(): string {
+  if (typeof document === 'undefined') {
+    return '';
+  }
+
+  const raw = document.cookie
+    .split('; ')
+    .find((part) => part.startsWith('csrftoken='))
+    ?.split('=')
+    .slice(1)
+    .join('=');
+
+  return raw ? decodeURIComponent(raw) : '';
+}
+
+export async function ensureCsrfToken(): Promise<string> {
+  const existing = readCsrfCookie();
+  if (existing) {
+    return existing;
+  }
+
+  await fetch(`${API_URL}/auth/csrf/`, {
+    method: 'GET',
+    credentials: 'same-origin',
+  });
+
+  return readCsrfCookie();
+}
+
+export function resolvePrimaryRole(roles: string[]): AuthRole {
+  if (roles.includes('Администратор')) return 'Администратор';
+  if (roles.includes('Координатор')) return 'Координатор';
+  return 'Сотрудник';
+}
+
+export type ProcurementDataType = 'planned' | 'stock' | 'purchased';
+
+export interface AnalyticsFilters {
+  year?: number[];
+  data_type?: ProcurementDataType;
+  destination?: string;
+  purpose?: string;
+}
+
+export interface AnalyticsAmounts {
+  planned: number | null;
+  purchased: number | null;
+  stock: number | null;
+}
+
+export interface AnalyticsSummary extends AnalyticsAmounts {
+  savings: number | null;
+  positions: number;
+  rows: number;
+  unpriced_rows: number;
+}
+
+export interface YearAmountsItem extends AnalyticsAmounts {
+  year: number | null;
+}
+
+export interface DonutSliceItem {
+  purpose: string | null;
+  amount: number;
+  share_percent: number | null;
+  items: {
+    purpose: string | null;
+    amount: number;
+    share_percent: number | null;
+  }[];
+}
+
+export interface ParetoItem {
+  nomenclature: string;
+  amount: number;
+  cumulative_percent: number | null;
+}
+
+export interface GaugeMetric {
+  percent: number | null;
+  in_range: boolean | null;
+}
+
+export interface AnalyticsAlert {
+  nomenclature: string;
+  unit: string | null;
+  kind: 'overpayment' | 'not_purchased' | 'stock_excess' | 'price_savings';
+  severity: 'critical' | 'warning' | 'positive';
+  percent: number | null;
+}
+
+export interface AnalyticsResponse {
+  options: {
+    years: number[];
+    destinations: string[];
+    purposes: string[];
+  };
+  summary: AnalyticsSummary;
+  grouped_bar: YearAmountsItem[];
+  donut: DonutSliceItem[];
+  pareto: {
+    threshold_percent: number;
+    items: ParetoItem[];
+  };
+  gauges: {
+    budget_execution: GaugeMetric;
+    item_execution: GaugeMetric;
+    stock_share: GaugeMetric;
+    savings: GaugeMetric;
+  };
+  alerts: AnalyticsAlert[];
+}
+
+export async function getAnalytics(
+  filters: AnalyticsFilters = {},
+): Promise<AnalyticsResponse> {
+  const params = new URLSearchParams();
+
+  if (filters.year?.length) {
+    for (const yr of filters.year) {
+      params.append('year', String(yr));
+    }
+  }
+  if (filters.data_type) {
+    params.set('data_type', filters.data_type);
+  }
+  if (filters.destination) {
+    params.set('destination', filters.destination);
+  }
+  if (filters.purpose) {
+    params.set('purpose', filters.purpose);
+  }
+
+  const query = params.toString();
+  return request<AnalyticsResponse>(`/analytics/${query ? `?${query}` : ''}`);
 }

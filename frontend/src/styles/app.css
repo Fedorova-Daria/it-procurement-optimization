@@ -109,7 +109,9 @@
   cursor: pointer;
 }
 
-.account { position: relative; }
+.account {
+  position: relative;
+}
 .account__panel {
   position: absolute;
   z-index: 60;
@@ -124,22 +126,95 @@
   border-radius: var(--radius-m);
   box-shadow: var(--shadow-pop);
 }
-.account__panel label { display: grid; gap: 5px; color: var(--ink-soft); font-size: 12px; }
-.account__panel input { width: 100%; padding: 9px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); color: var(--ink); }
-.account__error { color: var(--danger); font-size: 12px; }
-.account__success { color: var(--teal-strong); font-size: 12px; }
-.account-create { display:flex; flex-wrap:wrap; gap:8px; margin:18px 0; }
-.account-create .input { min-width:170px; flex:1; }
-.accounts-table-wrap { overflow:auto; background:var(--paper); border:1px solid var(--line); border-radius:var(--radius-m); }
-.accounts-table { width:100%; border-collapse:collapse; text-align:left; }
-.accounts-table th,.accounts-table td { padding:12px 16px; border-bottom:1px solid var(--line); }
-.accounts-table th { color:var(--ink-faint); font-size:12px; }
-.accounts-table__active { width: 120px; text-align: center !important; }
-.accounts-table td.accounts-table__active { display: table-cell; vertical-align: middle; }
-.accounts-table td.accounts-table__active .account-toggle { display: inline-flex; align-items: center; justify-content: center; padding: 0; line-height: 1; }
-.account-role-select { min-width: 150px; padding: 6px 9px; border: 1px solid var(--line); border-radius: 7px; background: var(--paper); color: var(--ink); font: inherit; }
-.account-toggle { width:22px; height:22px; border:1px solid var(--line); border-radius:5px; background:var(--paper); color:white; vertical-align:middle; }
-.account-toggle--on { background:var(--teal); border-color:var(--teal); }
+.account__panel label {
+  display: grid;
+  gap: 5px;
+  color: var(--ink-soft);
+  font-size: 12px;
+}
+.account__panel input {
+  width: 100%;
+  padding: 9px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--ink);
+}
+.account__error {
+  color: var(--danger);
+  font-size: 12px;
+}
+.account__success {
+  color: var(--teal-strong);
+  font-size: 12px;
+}
+.account-create {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 18px 0;
+}
+.account-create .input {
+  min-width: 170px;
+  flex: 1;
+}
+.accounts-table-wrap {
+  overflow: auto;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+}
+.accounts-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+.accounts-table th,
+.accounts-table td {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--line);
+}
+.accounts-table th {
+  color: var(--ink-faint);
+  font-size: 12px;
+}
+.accounts-table__active {
+  width: 120px;
+  text-align: center !important;
+}
+.accounts-table td.accounts-table__active {
+  display: table-cell;
+  vertical-align: middle;
+}
+.accounts-table td.accounts-table__active .account-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  line-height: 1;
+}
+.account-role-select {
+  min-width: 150px;
+  padding: 6px 9px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+}
+.account-toggle {
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--paper);
+  color: white;
+  vertical-align: middle;
+}
+.account-toggle--on {
+  background: var(--teal);
+  border-color: var(--teal);
+}
 
 /* --- Уведомления --- */
 
@@ -1153,4 +1228,191 @@
 
 .spin-icon {
   animation: spin 1s linear infinite;
+}
+
+/* =========================================
+   Авторизация и блок пользователя
+   ========================================= */
+
+.auth-page {
+  min-height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: var(--mist);
+}
+
+.auth-card {
+  width: 100%;
+  max-width: 400px;
+  display: grid;
+  gap: 16px;
+  padding: 28px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-l);
+  box-shadow: var(--shadow-card);
+}
+
+.auth-card__head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.auth-card__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
+  background: var(--teal-soft);
+  color: var(--teal-strong);
+  flex-shrink: 0;
+}
+
+.auth-card__head h2 {
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.auth-card__head p {
+  margin-top: 2px;
+  font-size: 12.5px;
+  color: var(--ink-muted);
+}
+
+.auth-card .field {
+  display: grid;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--ink-soft);
+}
+
+.account__meta {
+  display: grid;
+  gap: 2px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}
+
+.account__role {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--ink-muted);
+}
+
+/* =========================================
+   Дашборд аналитики
+   ========================================= */
+
+.analytics-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  padding: 16px 18px;
+  margin-bottom: 18px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  box-shadow: var(--shadow-card);
+}
+
+.analytics-filter {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 170px;
+}
+
+.analytics-filter label {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+
+.analytics-filter .input {
+  min-height: 36px;
+  padding: 6px 10px;
+}
+
+.analytics-years {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.analytics-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 14px;
+}
+
+.analytics-card--wide {
+  grid-column: 1 / -1;
+}
+
+.analytics-chart-box {
+  width: 100%;
+  height: 290px;
+}
+
+.analytics-chart-box .aspect-video {
+  aspect-ratio: auto;
+  height: 100%;
+  width: 100%;
+}
+
+.analytics-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 220px;
+  color: var(--ink-faint);
+  font-size: 13px;
+  text-align: center;
+}
+
+.analytics-alerts {
+  display: grid;
+  gap: 8px;
+}
+
+.analytics-alert {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: var(--radius-s);
+  border: 1px solid var(--line);
+  background: var(--mist);
+  font-size: 12.5px;
+}
+
+.analytics-alert--critical {
+  border-color: rgba(217, 56, 62, 0.35);
+  background: rgba(217, 56, 62, 0.06);
+}
+
+.analytics-alert--warning {
+  border-color: rgba(202, 138, 4, 0.35);
+  background: rgba(202, 138, 4, 0.07);
+}
+
+.analytics-alert--positive {
+  border-color: var(--teal-border);
+  background: var(--teal-soft);
+}
+
+@media (max-width: 1100px) {
+  .analytics-grid {
+    grid-template-columns: 1fr;
+  }
 }

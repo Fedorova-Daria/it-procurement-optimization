@@ -2,17 +2,24 @@ import { useCallback, useEffect, useState } from 'react';
 
 import Burger from '@/components/Burger';
 import Header from '@/components/Header';
+import LoginScreen from '@/components/LoginScreen';
 import Sidebar from '@/components/Sidebar';
+import { AuthProvider, useAuth } from '@/context/AuthContext';
+import AccountsSection from '@/sections/AccountsSection';
 import AnalyticsSection from '@/sections/AnalyticsSection';
 import DocCheckSection from '@/sections/DocCheckSection';
 import FilesSection from '@/sections/FilesSection';
 import TablesSection from '@/sections/TablesSection';
-import AccountsSection from '@/sections/AccountsSection';
 
 import '@/styles/app.css';
 import '@/styles/table.css';
 
-export type SectionKey = 'files' | 'tables' | 'analytics' | 'doccheck' | 'accounts';
+export type SectionKey =
+  | 'files'
+  | 'tables'
+  | 'analytics'
+  | 'doccheck'
+  | 'accounts';
 
 const SECTION_LABELS: Record<SectionKey, string> = {
   files: 'Загрузка файлов',
@@ -22,23 +29,20 @@ const SECTION_LABELS: Record<SectionKey, string> = {
   accounts: 'Управление аккаунтами',
 };
 
-export default function App() {
+function AppShell() {
+  const { isAuthenticated, isLoading, role } = useAuth();
+  const effectiveRole = role ?? 'Сотрудник';
+
   const [section, setSection] = useState<SectionKey>('files');
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
   const [focusImport, setFocusImport] = useState<string | null>(null);
-  const [role, setRole] = useState('Сотрудник');
 
   useEffect(() => {
-    fetch('/api/auth/me/', { credentials: 'same-origin' })
-      .then(async (response) => response.ok ? response.json() : null)
-      .then((data) => {
-        if (!data) return;
-        const roles: string[] = data.roles || [];
-        setRole(roles.includes('Администратор') ? 'Администратор' : roles.includes('Координатор') ? 'Координатор' : 'Сотрудник');
-      })
-      .catch(() => undefined);
-  }, []);
+    if (section === 'accounts' && effectiveRole === 'Сотрудник') {
+      setSection('files');
+    }
+  }, [section, effectiveRole]);
 
   const handleSelectSection = useCallback((next: SectionKey) => {
     setSection(next);
@@ -54,9 +58,25 @@ export default function App() {
     setRefreshKey((key) => key + 1);
   }, []);
 
+  if (isLoading) {
+    return (
+      <div className='auth-page'>
+        <div className='auth-card'>
+          <p style={{ color: 'var(--ink-muted)', fontSize: 13 }}>
+            Проверяем сессию…
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!isAuthenticated) {
+    return <LoginScreen />;
+  }
+
   return (
     <div className='app'>
-      <Header sectionLabel={SECTION_LABELS[section]} onLogin={(nextRole) => setRole(nextRole)} />
+      <Header sectionLabel={SECTION_LABELS[section]} />
 
       <Burger
         open={sidebarOpen}
@@ -69,7 +89,7 @@ export default function App() {
         section={section}
         onSelect={handleSelectSection}
         onClose={() => setSidebarOpen(false)}
-        accountRole={role}
+        accountRole={effectiveRole}
       />
 
       <main className='main'>
@@ -89,8 +109,16 @@ export default function App() {
         )}
         {section === 'analytics' && <AnalyticsSection />}
         {section === 'doccheck' && <DocCheckSection />}
-        {section === 'accounts' && <AccountsSection role={role} />}
+        {section === 'accounts' && <AccountsSection role={effectiveRole} />}
       </main>
     </div>
+  );
+}
+
+export default function App() {
+  return (
+    <AuthProvider>
+      <AppShell />
+    </AuthProvider>
   );
 }

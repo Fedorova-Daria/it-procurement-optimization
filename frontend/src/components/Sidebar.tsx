@@ -1,7 +1,8 @@
-import { BarChart3, FileCheck2, FileUp, Table2, X, Users } from 'lucide-react';
+import { BarChart3, FileCheck2, FileUp, Table2, Users, X } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 
 import type { SectionKey } from '@/App';
+import { useAuth } from '@/context/AuthContext';
 
 interface SidebarProps {
   open: boolean;
@@ -26,6 +27,7 @@ export default function Sidebar({
   onClose,
   accountRole,
 }: SidebarProps) {
+  const { user } = useAuth();
   const panelRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
@@ -77,7 +79,9 @@ export default function Sidebar({
         <nav className='sidebar__nav'>
           <span className='sidebar__label'>Разделы</span>
 
-          {NAV_ITEMS.filter((item) => item.key !== 'accounts' || accountRole !== 'Сотрудник').map((item) => {
+          {NAV_ITEMS.filter(
+            (item) => item.key !== 'accounts' || accountRole !== 'Сотрудник',
+          ).map((item) => {
             const Icon = item.icon;
             return (
               <button
@@ -120,6 +124,11 @@ export default function Sidebar({
         </nav>
 
         <div className='sidebar__footer'>
+          {user && (
+            <div style={{ marginBottom: 6, color: 'rgba(255,255,255,0.72)' }}>
+              {user.username} · {accountRole}
+            </div>
+          )}
           ОКИ · внутренняя система
           <br />
           координации закупок

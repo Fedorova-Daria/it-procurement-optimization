@@ -1,5 +1,7 @@
-import { Bell, Check, UserRound } from 'lucide-react';
+import { Bell, Check, LogOut, UserRound } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+
+import { useAuth } from '@/context/AuthContext';
 
 interface Notice {
   id: number;
@@ -40,16 +42,18 @@ const INITIAL_NOTICES: Notice[] = [
   },
 ];
 
-export default function Header({ sectionLabel, onLogin }: { sectionLabel: string; onLogin: (role: string) => void }) {
+export default function Header({ sectionLabel }: { sectionLabel: string }) {
+  const { user, role, signIn, signOut } = useAuth();
   const [open, setOpen] = useState(false);
   const [notices, setNotices] = useState<Notice[]>(INITIAL_NOTICES);
   const [loginOpen, setLoginOpen] = useState(false);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [loginError, setLoginError] = useState('');
-  const [loginName, setLoginName] = useState('');
   const [loginBusy, setLoginBusy] = useState(false);
-  const rootRef = useRef<HTMLDivElement>(null);
+
+  const notifRef = useRef<HTMLDivElement>(null);
+  const accountRef = useRef<HTMLDivElement>(null);
 
   const unread = notices.filter((notice) => !notice.read).length;
 
@@ -57,8 +61,12 @@ export default function Header({ sectionLabel, onLogin }: { sectionLabel: string
     if (!open && !loginOpen) return;
 
     const onPointerDown = (event: PointerEvent) => {
-      if (rootRef.current && !rootRef.current.contains(event.target as Node)) {
+      const target = event.target as Node;
+      if (notifRef.current && !notifRef.current.contains(target)) {
         setOpen(false);
+      }
+      if (accountRef.current && !accountRef.current.contains(target)) {
+        setLoginOpen(false);
       }
     };
 
@@ -87,18 +95,8 @@ export default function Header({ sectionLabel, onLogin }: { sectionLabel: string
     setLoginBusy(true);
     setLoginError('');
     try {
-      await fetch('/api/auth/csrf/', { credentials: 'same-origin' });
-      const csrfToken = document.cookie.split('; ').find((part) => part.startsWith('csrftoken='))?.split('=').slice(1).join('=');
-      const response = await fetch('/api/auth/login/', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...(csrfToken ? { 'X-CSRFToken': decodeURIComponent(csrfToken) } : {}) },
-        credentials: 'same-origin',
-        body: JSON.stringify({ username, password }),
-      });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.detail || 'Не удалось войти');
-      setLoginName(data.username);
-      onLogin(data.roles.includes('Администратор') ? 'Администратор' : data.roles.includes('Координатор') ? 'Координатор' : 'Сотрудник');
+      await signIn(username.trim(), password);
+      setUsername('');
       setPassword('');
       setLoginOpen(false);
     } catch (error) {
@@ -107,6 +105,14 @@ export default function Header({ sectionLabel, onLogin }: { sectionLabel: string
       setLoginBusy(false);
     }
   };
+
+  const handleLogout = async () => {
+    setLoginError('');
+    await signOut();
+    setLoginOpen(false);
+  };
+
+  const displayName = user?.username ?? '';
 
   return (
     <header className='topbar'>
@@ -125,13 +131,16 @@ export default function Header({ sectionLabel, onLogin }: { sectionLabel: string
       <div className='topbar__spacer' />
 
       <div className='topbar__user'>
-        <div className='notif' ref={rootRef}>
+        <div className='notif' ref={notifRef}>
           <button
             type='button'
             className={`notif__bell${open ? ' notif__bell--open' : ''}`}
             aria-label='Уведомления'
             aria-expanded={open}
-            onClick={() => setOpen((value) => !value)}
+            onClick={() => {
+              setOpen((value) => !value);
+              setLoginOpen(false);
+            }}
           >
             <Bell size={17} strokeWidth={2} />
             {unread > 0 && (
@@ -197,19 +206,86 @@ export default function Header({ sectionLabel, onLogin }: { sectionLabel: string
           )}
         </div>
 
-        <div className='account' onMouseEnter={() => setLoginOpen(true)}>
-          <button type='button' className='avatar' title='Нажмите, чтобы открыть или закрыть вход' aria-label='Открыть или закрыть окно входа' aria-expanded={loginOpen} onClick={() => setLoginOpen((value) => !value)}>
-            {loginName ? loginName.slice(0, 2).toUpperCase() : <UserRound size={18} />}
+        <div className='account' ref={accountRef}>
+          <button
+            type='button'
+            className='avatar'
+            title={
+              displayName
+                ? `${displayName} (${role ?? 'Сотрудник'})`
+                : 'Профиль и вход'
+            }
+            aria-label='Открыть меню аккаунта'
+            aria-expanded={loginOpen}
+            onClick={() => {
+              setLoginOpen((value) => !value);
+              setOpen(false);
+            }}
+          >
+            {displayName ? (
+              displayName.slice(0, 2).toUpperCase()
+            ) : (
+              <UserRound size={18} />
+            )}
           </button>
+
           {loginOpen && (
-            <form className='account__panel' onSubmit={submitLogin}>
-              <strong>Вход в систему</strong>
-              <label>Логин<input autoComplete='username' value={username} onChange={(event) => setUsername(event.target.value)} required /></label>
-              <label>Пароль<input type='password' autoComplete='current-password' value={password} onChange={(event) => setPassword(event.target.value)} required /></label>
-              {loginError && <span className='account__error'>{loginError}</span>}
-              {loginName && <span className='account__success'>Вы вошли как {loginName}</span>}
-              <button className='btn btn--primary' type='submit' disabled={loginBusy}>{loginBusy ? 'Входим…' : 'Войти'}</button>
-            </form>
+            <div className='account__panel'>
+              {displayName && (
+                <div className='account__meta'>
+                  <strong>{displayName}</strong>
+                  <span className='account__role'>
+                    Роль: {role ?? 'Сотрудник'}
+                  </span>
+                </div>
+              )}
+
+              <form onSubmit={submitLogin} style={{ display: 'grid', gap: 10 }}>
+                <strong>
+                  {displayName ? 'Сменить аккаунт' : 'Вход в систему'}
+                </strong>
+                <label>
+                  Логин
+                  <input
+                    autoComplete='username'
+                    value={username}
+                    onChange={(event) => setUsername(event.target.value)}
+                    required
+                  />
+                </label>
+                <label>
+                  Пароль
+                  <input
+                    type='password'
+                    autoComplete='current-password'
+                    value={password}
+                    onChange={(event) => setPassword(event.target.value)}
+                    required
+                  />
+                </label>
+                {loginError && (
+                  <span className='account__error'>{loginError}</span>
+                )}
+                <button
+                  className='btn btn--primary'
+                  type='submit'
+                  disabled={loginBusy}
+                >
+                  {loginBusy ? 'Входим…' : 'Войти'}
+                </button>
+              </form>
+
+              {displayName && (
+                <button
+                  type='button'
+                  className='btn btn--ghost'
+                  onClick={handleLogout}
+                >
+                  <LogOut size={15} />
+                  Выйти
+                </button>
+              )}
+            </div>
           )}
         </div>
       </div>
